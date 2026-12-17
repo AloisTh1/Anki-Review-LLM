@@ -39,3 +39,7 @@ print("ok")
 IO = '<div>[Deck::Tags]</div><div id="h">Organes</div><script>aFade=50;var mask=1;</script>'
 masked, tokens = rephrase.mask(IO)
 assert "aFade" not in masked and tokens[-1].startswith("<script>"), masked
+DATE = '<div>[Deck::Tags]</div><br><div class="answerdiv"><span class="qa">Q. </span>ca. 7th century</div>'
+assert not rephrase.has_words(DATE)
+assert '<span class="qa">Q. </span>' in rephrase.mask(DATE)[1]
+print("TESTS OK")

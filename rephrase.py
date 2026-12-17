@@ -9,8 +9,8 @@ import re
 import sqlite3
 import urllib.request
 
-# Tokens the LLM must give back untouched: whole <script>/<style> blocks, HTML tags, MathJax, [cloze]/[bracketed] placeholders.
-PROTECTED = re.compile(r"<(script|style)\b.*?</\1>|<[^>]+>|\\\(.*?\\\)|\\\[.*?\\\]|\[[^\]<]*\]", re.S)
+# Tokens the LLM must give back untouched: whole <script>/<style> blocks and "Q." labels, HTML tags, MathJax, [cloze]/[bracketed] placeholders.
+PROTECTED = re.compile(r"<(script|style)\b.*?</\1>|<span class=\"qa\">[^<]*</span>|<[^>]+>|\\\(.*?\\\)|\\\[.*?\\\]|\[[^\]<]*\]", re.S)
 STYLE = re.compile(r"^(<style>.*?</style>)", re.S)
 
 
@@ -20,7 +20,8 @@ def split_style(text: str) -> tuple[str, str]:
 
 
 def has_words(body: str) -> bool:
-    return len(re.findall(r"\w", PROTECTED.sub(" ", body))) >= 3
+    # Under 4 words (a date, a single term) there is no sentence to reword; the LLM invents a question instead.
+    return len(re.findall(r"\w+", PROTECTED.sub(" ", body))) >= 4
 
 
 def digest(body: str) -> str:
