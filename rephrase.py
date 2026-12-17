@@ -59,6 +59,8 @@ def ask_llm(cfg: dict, body: str) -> str | None:
         "messages": [{"role": "system", "content": cfg["prompt"]}, {"role": "user", "content": masked}],
         "temperature": cfg.get("temperature", 0.7),
     }
+    if cfg.get("reasoning_effort"):  # "none" turns thinking off on Ollama: 0.3 s instead of 30 s per card
+        payload["reasoning_effort"] = cfg["reasoning_effort"]
     req = urllib.request.Request(
         cfg["base_url"].rstrip("/") + "/chat/completions", json.dumps(payload).encode(), headers
     )
