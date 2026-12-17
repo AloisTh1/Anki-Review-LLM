@@ -34,3 +34,8 @@ with tempfile.TemporaryDirectory() as d:
     assert c.get(1, "h") == "B" and c.get(1, "other") is None  # edited note -> stale wording ignored
 
 print("ok")
+
+# Image Occlusion: the template's script must stay one opaque token, not text the model can move.
+IO = '<div>[Deck::Tags]</div><div id="h">Organes</div><script>aFade=50;var mask=1;</script>'
+masked, tokens = rephrase.mask(IO)
+assert "aFade" not in masked and tokens[-1].startswith("<script>"), masked

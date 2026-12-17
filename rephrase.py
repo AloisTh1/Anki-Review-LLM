@@ -9,8 +9,8 @@ import re
 import sqlite3
 import urllib.request
 
-# Tokens the LLM must give back untouched: HTML tags, MathJax, [cloze]/[bracketed] placeholders.
-PROTECTED = re.compile(r"<[^>]+>|\\\(.*?\\\)|\\\[.*?\\\]|\[[^\]<]*\]", re.S)
+# Tokens the LLM must give back untouched: whole <script>/<style> blocks, HTML tags, MathJax, [cloze]/[bracketed] placeholders.
+PROTECTED = re.compile(r"<(script|style)\b.*?</\1>|<[^>]+>|\\\(.*?\\\)|\\\[.*?\\\]|\[[^\]<]*\]", re.S)
 STYLE = re.compile(r"^(<style>.*?</style>)", re.S)
 
 
