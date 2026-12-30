@@ -1,4 +1,4 @@
-<img src="docs/icon.svg" alt="" width="96">
+<img src="docs/logo.svg" alt="Anki-Review-LLM" width="420">
 
 # Anki-Review-LLM
 
