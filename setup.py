@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Callable
 
 from aqt import mw
-from aqt.qt import QComboBox, QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, Qt, QVBoxLayout, qconnect
+from aqt.qt import (
+    QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QProgressBar, QPushButton, Qt, QTreeWidget,
+    QTreeWidgetItem, QVBoxLayout, qconnect,
+)
 from aqt.utils import openLink, tooltip
 
 from . import rephrase
@@ -43,6 +47,55 @@ def open_window(addon: str) -> None:
     window.show()
 
 
+def question_fields(notetype: dict) -> list[str]:
+    """Fields shown on the question side of at least one card."""
+    used = set()
+    for template in notetype["tmpls"]:
+        for tag in re.findall(r"{{([^{}]+)}}", template["qfmt"]):
+            used.add(tag.split(":")[-1].strip())
+    return [f["name"] for f in notetype["flds"] if f["name"] in used]
+
+
+class Cards(QDialog):
+    """Which note types and fields may be reworded. Everything is, until it's unchecked."""
+
+    def __init__(self, addon: str, parent: QDialog) -> None:
+        super().__init__(parent)
+        self.addon = addon
+        self.setWindowTitle("Choose Cards")
+        self.resize(TEXT_WIDTH, 480)
+        text = QLabel("Uncheck the note types or fields that should keep their wording.")
+        text.setWordWrap(True)
+        self.tree = QTreeWidget()
+        self.tree.setHeaderHidden(True)
+        self.tree.setAccessibleName("Note types and fields")
+        skip = mw.addonManager.getConfig(addon)["skip_fields"]
+        for use in mw.col.models.all_use_counts():
+            fields = question_fields(mw.col.models.get(use.id))
+            if not (use.use_count and fields):
+                continue
+            top = QTreeWidgetItem(self.tree, [use.name])
+            top.setFlags(top.flags() | Qt.ItemFlag.ItemIsAutoTristate | Qt.ItemFlag.ItemIsUserCheckable)
+            for name in fields:
+                off = name in skip.get(use.name, [])
+                QTreeWidgetItem(top, [name]).setCheckState(0, Qt.CheckState.Unchecked if off else Qt.CheckState.Checked)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        qconnect(buttons.accepted, self.accept)
+        qconnect(buttons.rejected, self.reject)
+        layout = QVBoxLayout(self)
+        for w in (text, self.tree, buttons):
+            layout.addWidget(w)
+
+    def accept(self) -> None:
+        skip = dict(mw.addonManager.getConfig(self.addon)["skip_fields"])
+        for i in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(i)
+            fields = [top.child(j) for j in range(top.childCount())]
+            skip[top.text(0)] = [f.text(0) for f in fields if f.checkState(0) == Qt.CheckState.Unchecked]
+        save(self.addon, skip_fields={name: fields for name, fields in skip.items() if fields})
+        super().accept()
+
+
 class Setup(QDialog):
     def __init__(self, addon: str) -> None:
         super().__init__(mw)
@@ -61,7 +114,11 @@ class Setup(QDialog):
         self.main.setDefault(True)
         for b in (self.second, self.main):
             qconnect(b.clicked, lambda _=False, b=b: b.action())
+        self.cards = QPushButton("Choose Cards…")
+        self.cards.setAutoDefault(False)
+        qconnect(self.cards.clicked, lambda: Cards(addon, self).open())
         buttons = QHBoxLayout()
+        buttons.addWidget(self.cards)
         buttons.addStretch()
         buttons.addWidget(self.second)
         buttons.addWidget(self.main)
@@ -82,6 +139,7 @@ class Setup(QDialog):
 
     def page(self, text: str, main: tuple | None = None, second: tuple | None = None, choices: list | None = None) -> None:
         self.bar.hide()
+        self.cards.hide()
         self.choice.setVisible(bool(choices))
         self.choice.setEnabled(True)
         if choices:
@@ -114,6 +172,7 @@ class Setup(QDialog):
             )
             current = mw.addonManager.getConfig(self.addon)["model"]
             self.choice.setCurrentText(current if current in models else rephrase.pick(models))
+            self.cards.show()
         elif self.base:
             self.page(
                 "Ollama is running. The last step is to download a model. You only do this once.",
