@@ -1,19 +1,45 @@
 """Drives a real, throwaway Anki. Started by tests/e2e.sh, never installed."""
 
+import importlib
+import json
 import os
 import time
 import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 
 from aqt import gui_hooks, mw
 from aqt.qt import QTimer
-from PyQt6.QtTest import QTest
 
 OUT = os.environ["ARL_OUT"]
 CARDS = [
     ("What is the difference between a <b>push</b> and a pull subscription in Pub/Sub?",
      "Push: Pub/Sub sends messages to your endpoint. Pull: your subscriber asks for them."),
     ("Why does the sky look blue <i>during the day</i>?", "Air scatters short (blue) wavelengths more than long ones."),
+    ("What does a LEFT JOIN return when there is no match on the right?", "NULL in the columns of the right table."),
 ]
+
+
+class NewOllama(BaseHTTPRequestHandler):
+    """An Ollama without models, until one is downloaded."""
+
+    models = []
+
+    def do_GET(self):
+        self.reply(json.dumps({"models": self.models}).encode())
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.models.append({"name": "qwen3:8b", "size": 5_200_000_000})
+        self.reply(b'{"status":"pulling","total":10,"completed":4}\n{"status":"success"}\n')
+
+    def reply(self, body):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
 
 
 def js(code):
@@ -23,111 +49,106 @@ def js(code):
     return box[0]
 
 
-def shot(name):
-    yield from pause(0.6)
-    mw.grab().save(f"{OUT}/{name}.png")
-
-
 def pause(s):
     end = time.time() + s
     yield lambda: time.time() > end
 
 
-def press(key):
-    """Fire the review shortcut, as the keyboard would."""
-    next(k for k in mw.stateShortcuts if k.key().toString() == key).activated.emit()
+def wait(condition, what):
+    end = time.time() + 60
+    while not condition():
+        assert time.time() < end, "timeout: " + what
+        yield from pause(0.2)
 
 
-def click(name):
-    return js(f"document.querySelector('.arl-{name}').click(); 1")
-
-
-def until(code):
-    end = time.time() + 30
-    while not (yield from js(code)):
-        assert time.time() < end, "timeout: " + code
-        yield from pause(0.3)
+def shot(widget, name):
+    yield from pause(0.4)
+    widget.grab().save(f"{OUT}/{name}.png")
 
 
 def scenario():
-    import importlib
-
     arl = importlib.import_module("anki_review_llm")
+    setup = arl.setup
+    real = arl.config()["base_url"]
     col = mw.col
     col.set_config("newSpread", 0)
     for q, a in CARDS:
         n = col.new_note(col.models.by_name("Basic"))
         n["Front"], n["Back"] = q, a
         col.add_note(n, 1)
-    before = [n for n in col.db.list("select flds from notes order by id")]
+    before = col.db.list("select flds from notes order by id")
+
+    # The window opens by itself after the installation, and lists the models it found.
+    w = setup.window
+    assert w and w.isVisible(), "no window at first start"
+    yield from wait(lambda: w.main.text() == "Use This Model" and w.choice.count(), "models listed")
+    w.choice.setCurrentText(os.environ["ARL_MODEL"])
+    assert w.choice.currentText() == os.environ["ARL_MODEL"]
+    yield from shot(w, "ready")
+    w.second.click()
+    yield from wait(lambda: "Reworded:" in w.text.text(), "example")
+    print(w.text.text().replace("\n", " "))
+    assert "unusable" not in w.text.text()
+    yield from shot(w, "try")
+    w.main.click()
+    assert arl.config()["model"] == os.environ["ARL_MODEL"] and not w.isVisible()
+
+    # The deck page prepares the first cards, so the very first question is already reworded.
     mw.moveToState("overview")
-    yield from pause(2)
+    yield from wait(lambda: arl.cache().db.execute("select count(*) from rephrased").fetchone()[0] == 3, "3 wordings")
     mw.moveToState("review")
     yield from pause(2)
     text = "document.getElementById('qa').innerText"
-    original = yield from js(text)
-    assert "What is the difference" in original, original
-    assert (yield from js("document.querySelector('.arl-toggle').hidden"))
-
-    # Typing survives a redraw.
-    yield from js("document.querySelector('.arl-box').value='push sends, pull asks'; 1")
-    yield from click("reword")
-    yield from until(f"!document.querySelector('.arl-toggle').hidden && {text} !== {original!r}")
-    first = yield from js(text)
-    assert "<b>" in (yield from js("document.getElementById('qa').innerHTML")), "bold lost"
-    assert (yield from js("document.querySelector('.arl-box').value")) == "push sends, pull asks"
-    yield from shot("question")
-
-    yield from click("toggle")
-    yield from pause(0.6)
-    assert (yield from js(text)) == original
-    press("W")
-    yield from pause(0.6)
-    assert (yield from js(text)) == first
-    press("T")
-    yield from pause(0.3)
-    assert (yield from js("document.activeElement.className")) == "arl-box"
-    # Space and digits typed in the box must not show the answer or grade the card.
-    target = mw.reviewer.web.focusProxy() or mw.reviewer.web
-    QTest.keyClicks(target, " 1")
-    yield from pause(0.5)
-    assert mw.reviewer.state == "question", "typing triggered Anki shortcuts"
-
-    yield from click("reject")
-    yield from pause(0.6)
-    assert (yield from js(text)) == original
-    assert arl.cache().db.execute("select count(*) from rejected").fetchone()[0] == 1
-
-    yield from js("document.querySelector('.arl-box').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})); 1")
-    yield from until("document.querySelector('.arl-status').dataset.verdict")
-    assert mw.reviewer.state == "answer"
-    verdict = yield from js("document.querySelector('.arl-status').dataset.verdict")
-    print("verdict:", verdict, "|", (yield from js("document.querySelector('.arl-status').innerText")))
-    assert verdict in ("correct", "partial")
-    yield from shot("answer")
-
-    # Next card: clean box, and a wrong answer is called wrong.
-    mw.reviewer._answerCard(3)
-    yield from pause(1.5)
-    assert "sky" in (yield from js(text))
-    assert (yield from js("document.querySelector('.arl-box').value")) == ""
-    yield from js("document.querySelector('.arl-box').value='Because it reflects the sea'; pycmd('ans'); 1")
-    yield from until("document.querySelector('.arl-status').dataset.verdict")
-    assert (yield from js("document.querySelector('.arl-status').dataset.verdict")) == "wrong"
-
-    # Server down: the review goes on and the bar says why.
-    cfg = arl.config()
-    mw.addonManager.writeConfig(arl.ADDON, {**cfg, "base_url": "http://127.0.0.1:9/v1"})
-    mw.reviewer._answerCard(1)
-    yield from pause(1.5)
-    arl.pending.clear()
-    if arl.session.fresh:
-        arl.session.fresh = None
-    yield from click("reword")
-    yield from until("document.querySelector('.arl-status').innerText.startsWith('No reply')")
-    assert not (yield from js("document.querySelector('.arl-reword').disabled"))
-
+    for q, a in CARDS:
+        plain = q.replace("<b>", "").replace("</b>", "").replace("<i>", "").replace("</i>", "")
+        shown = yield from js(text)
+        print(plain, "->", shown)
+        assert shown.strip() and shown.strip() != plain
+        if "<b>" in q:
+            yield from shot(mw, "question")
+        mw.reviewer._showAnswer()
+        yield from pause(0.6)
+        both = yield from js(text)
+        assert plain in both and a[:20] in both, "the answer side must show the original"
+        mw.reviewer._answerCard(4)
+        yield from pause(1.2)
     assert before == col.db.list("select flds from notes order by id"), "a note was modified"
+
+    # A fresh Ollama: one click downloads a model.
+    server = ThreadingHTTPServer(("127.0.0.1", 0), NewOllama)
+    Thread(target=server.serve_forever, daemon=True).start()
+    setup.save(arl.ADDON, base_url=f"http://127.0.0.1:{server.server_port}/v1", model="")
+    setup.open_window(arl.ADDON)
+    w = setup.window
+    yield from wait(lambda: w.main.text() == "Download" and w.main.isVisible(), "download page")
+    yield from shot(w, "download")
+    w.main.click()
+    yield from wait(lambda: w.main.text() == "Use This Model" and w.main.isVisible(), "ready after the download")
+
+    # Nothing installed. The usual ports may be busy on this computer, so point them elsewhere.
+    arl.rephrase.OLLAMA = arl.rephrase.LM_STUDIO = "http://127.0.0.1:9/v1"
+    setup.save(arl.ADDON, base_url="")
+    setup.open_window(arl.ADDON)
+    w = setup.window
+    yield from wait(lambda: w.main.text() == "Download Ollama", "install page")
+    yield from shot(w, "install")
+    setup.save(arl.ADDON, base_url=real)
+    w.second.click()
+    yield from wait(lambda: w.main.text() == "Use This Model", "Check Again")
+    w.close()
+
+    # Ollama stopped: the review goes on with the original question.
+    arl.cache().db.execute("delete from rephrased")
+    setup.save(arl.ADDON, base_url="http://127.0.0.1:9/v1", model="x")
+    n = col.new_note(col.models.by_name("Basic"))
+    n["Front"], n["Back"] = "What does idempotent mean here?", "Same result every time"
+    col.add_note(n, 1)
+    mw.moveToState("overview")
+    yield from pause(0.5)
+    mw.moveToState("review")
+    yield from pause(2)
+    assert (yield from js(text)).strip() == "What does idempotent mean here?"
+    assert arl.warned
     print("E2E OK")
 
 
