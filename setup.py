@@ -24,7 +24,10 @@ window: Setup | None = None
 
 
 def save(addon: str, **changes: Any) -> None:
-    mw.addonManager.writeConfig(addon, {**mw.addonManager.getConfig(addon), **changes})
+    """Store only what differs from the defaults, so an update can improve the default prompt."""
+    defaults = mw.addonManager.addonConfigDefaults(addon)
+    cfg = {**mw.addonManager.getConfig(addon), **changes}
+    mw.addonManager.writeConfig(addon, {k: v for k, v in cfg.items() if k not in defaults or v != defaults[k]})
 
 
 def in_background(task: Callable, done: Callable) -> None:
@@ -117,8 +120,12 @@ class Setup(QDialog):
         self.cards = QPushButton("Choose Cards…")
         self.cards.setAutoDefault(False)
         qconnect(self.cards.clicked, lambda: Cards(addon, self).open())
+        self.advanced = QPushButton("Advanced…")
+        self.advanced.setAutoDefault(False)
+        qconnect(self.advanced.clicked, self.open_advanced)
         buttons = QHBoxLayout()
         buttons.addWidget(self.cards)
+        buttons.addWidget(self.advanced)
         buttons.addStretch()
         buttons.addWidget(self.second)
         buttons.addWidget(self.main)
@@ -140,6 +147,7 @@ class Setup(QDialog):
     def page(self, text: str, main: tuple | None = None, second: tuple | None = None, choices: list | None = None) -> None:
         self.bar.hide()
         self.cards.hide()
+        self.advanced.hide()
         self.choice.setVisible(bool(choices))
         self.choice.setEnabled(True)
         if choices:
@@ -158,8 +166,15 @@ class Setup(QDialog):
 
     def look(self) -> None:
         self.page("Looking for a model on this computer…")
-        configured = mw.addonManager.getConfig(self.addon)["base_url"]
-        self.run(lambda: rephrase.detect(configured), self.found)
+        cfg = mw.addonManager.getConfig(self.addon)
+        self.run(lambda: rephrase.detect(cfg["base_url"], cfg["api_key"]), self.found)
+
+    def open_advanced(self) -> None:
+        from .advanced import Advanced
+
+        dialog = Advanced(self.addon, self)
+        qconnect(dialog.accepted, self.accept)
+        dialog.open()
 
     def found(self, future: Any) -> None:
         self.base, models = future.result()
@@ -187,6 +202,7 @@ class Setup(QDialog):
                 ("Download Ollama", lambda: openLink("https://ollama.com/download")),
                 ("Check Again", self.look),
             )
+        self.advanced.show()
 
     def try_it(self) -> None:
         cfg = {**mw.addonManager.getConfig(self.addon), "base_url": self.base, "model": self.choice.currentData()}

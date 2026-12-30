@@ -34,19 +34,25 @@ def mark(value: str) -> str:
     return OPEN + value + CLOSE
 
 
-def marked(html: str) -> list[str]:
-    """Rendered fields that hold a sentence, without duplicates."""
+def marked(html: str, min_words: int = 4, statements: bool = False) -> list[str]:
+    """Rendered fields that ask something in a sentence, without duplicates."""
     found = re.findall(f"{OPEN}([^{OPEN}{CLOSE}]*){CLOSE}", html)
-    return [part for part in dict.fromkeys(found) if has_words(part)]
+    return [part for part in dict.fromkeys(found) if has_words(part, min_words) and (statements or 'class="cloze"' in part or asks(part))]
 
 
-def has_words(body: str) -> bool:
-    # Under 4 words (a date, a single term) there is no sentence to reword; the LLM invents a question instead.
-    return len(re.findall(r"\w+", PROTECTED.sub(" ", body))) >= 4
+def has_words(body: str, min_words: int = 4) -> bool:
+    # With fewer (a date, a single term) there is no sentence to reword; the LLM invents a question instead.
+    return len(re.findall(r"\w+", PROTECTED.sub(" ", body))) >= min_words
 
 
-def digest(parts: list[str]) -> str:
-    return hashlib.sha1(json.dumps(parts).encode()).hexdigest()
+def asks(body: str) -> bool:
+    # "Hannibal is defeated by Rome" may ask for a date: only the answer tells, so the LLM would ask something else.
+    return bool(re.search("[?？؟]", PROTECTED.sub(" ", body)))
+
+
+def digest(parts: list[str], cfg: dict) -> str:
+    """Changes with the question, and with the settings that shape its wording."""
+    return hashlib.sha1(json.dumps([parts, cfg["model"], cfg["prompt"]]).encode()).hexdigest()
 
 
 def mask(body: str) -> tuple[str, list[str]]:
@@ -101,22 +107,23 @@ def ask_llm(cfg: dict, body: str) -> str | None:
         if blanks:
             prompt += BLANK.format(" and ".join(blanks))
         text = unmask(masked, chat(cfg, prompt + " /no_think", masked), tokens)
-        if text and not (blanks and "?" in text and "?" not in attempt):  # a question loses the clues
+        if text and asks(text) == asks(attempt):  # a blank turned into a question loses its clues, and vice versa
             return start + text + end
     return None
 
 
-def get_json(url: str, timeout: float = 3) -> dict:
-    with urllib.request.urlopen(url, timeout=timeout) as r:
+def get_json(url: str, key: str = "") -> dict:
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"} if key else {})
+    with urllib.request.urlopen(req, timeout=3) as r:
         return json.load(r)
 
 
-def list_models(base: str) -> dict[str, int]:
+def list_models(base: str, key: str = "") -> dict[str, int]:
     """Usable models at an OpenAI-compatible address, with their size in bytes when the server gives it."""
     try:
-        models = get_json(base.removesuffix("/v1") + "/api/tags")["models"]
+        models = get_json(base.removesuffix("/v1") + "/api/tags", key)["models"]
     except (OSError, ValueError, KeyError):  # not Ollama
-        return {m["id"]: 0 for m in get_json(base + "/models")["data"] if "embed" not in m["id"]}
+        return {m["id"]: 0 for m in get_json(base + "/models", key)["data"] if "embed" not in m["id"]}
     return {
         m["name"]: m["size"]
         for m in models
@@ -125,12 +132,12 @@ def list_models(base: str) -> dict[str, int]:
     }
 
 
-def detect(configured: str = "") -> tuple[str, dict[str, int]]:
+def detect(configured: str = "", key: str = "") -> tuple[str, dict[str, int]]:
     """(address, models). Models are empty if Ollama has none yet; the address is empty if nothing runs."""
-    empty = ""
-    for base in dict.fromkeys(filter(None, (configured.rstrip("/"), OLLAMA, LM_STUDIO))):
+    empty, configured = "", configured.rstrip("/")
+    for base in dict.fromkeys(filter(None, (configured, OLLAMA, LM_STUDIO))):
         try:
-            models = list_models(base)
+            models = list_models(base, key if base == configured else "")
         except (OSError, ValueError, KeyError, TypeError):
             continue
         if models:

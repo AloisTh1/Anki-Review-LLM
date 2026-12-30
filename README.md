@@ -31,6 +31,14 @@ It also finds models in LM Studio. For another OpenAI-compatible server, set its
 
 Tested on Anki 26.11 for Linux with Ollama. AnkiDroid and AnkiMobile don't run add-ons.
 
+## Advanced settings
+
+**Tools > Reworded Questions > Advanced** has the prompt, the server and every other setting. Change the prompt, then click **Test on 5 Cards** to see the result on your own deck before you save. The cards stay the same from one test to the next, so you can compare two prompts.
+
+![The advanced settings, with a test on five cards](docs/advanced.png)
+
+Your settings stay when you update the add-on.
+
 ## Which model
 
 | Model | Download | Notes |
@@ -44,7 +52,7 @@ Tested on Anki 26.11 for Linux with Ollama. AnkiDroid and AnkiMobile don't run a
 
 - **The model can change the meaning of a question.** Compare with the original on the answer side when an answer surprises you.
 - **You sometimes wait.** If a wording isn't ready, the card says "The model is rewording this question…" instead of showing the original. After 30 seconds, the original comes back.
-- **Some questions keep their wording.** This happens under four words, or when the model's reply is unusable. Long cards with many blanks are the hardest.
+- **Some questions keep their wording.** This happens under four words, when the card isn't written as a question or a cloze ("Hannibal is defeated by Rome"), or when the model's reply is unusable. Long cards with many blanks are the hardest.
 - **If Ollama isn't running**, you see your original questions.
 
 ## Privacy
