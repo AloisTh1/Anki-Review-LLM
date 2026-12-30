@@ -21,8 +21,11 @@ assert rephrase.unmask(masked, ok.replace("⟦0⟧mitochondrie⟦1⟧", "⟦1⟧
 assert rephrase.unmask(masked, ok + "<script>x</script>", tokens) is None  # new HTML
 assert rephrase.unmask(masked, "", tokens) is None
 
-two = rephrase.mark("One two three four") + "<hr>" + rephrase.mark("short") + rephrase.mark("One two three four")
-assert rephrase.marked(two) == ["One two three four"]
+two = rephrase.mark("One two three four?") + "<hr>" + rephrase.mark("short?") + rephrase.mark("One two three four?")
+assert rephrase.marked(two) == ["One two three four?"]
+assert rephrase.marked(rephrase.mark("Hannibal is defeated by Rome.")) == []  # asks for a date, but doesn't say so
+assert rephrase.marked(rephrase.mark('Look at this map here <img src="a.png?x">')) == []
+assert rephrase.marked(rephrase.mark('Rome wins in <span class="cloze">[...]</span> against Hannibal')) != []
 assert not rephrase.has_words('<img src="a.png"> [sound:x.mp3]')
 assert rephrase.has_words("Capitale de l'Australie ?")
 
@@ -46,11 +49,11 @@ sent = []
 
 def small_model(cfg, system, user):  # loses the first placeholder it sees
     sent.append(user)
-    return "Reworded " + "".join(re.findall(r"⟦\d+⟧", user)[1:])
+    return "Reworded?" + "".join(re.findall(r"⟦\d+⟧", user)[1:])
 
 
 real_chat, rephrase.chat = rephrase.chat, small_model
-assert rephrase.ask_llm({"prompt": ""}, "<div>What is <b>push</b> here?</div><script>x<y</script>") == "<div>Reworded</div><script>x<y</script>"
+assert rephrase.ask_llm({"prompt": ""}, "<div>What is <b>push</b> here?</div><script>x<y</script>") == "<div>Reworded?</div><script>x<y</script>"
 assert sent == ["What is ⟦0⟧push⟦1⟧ here?", "What is push here?"], sent
 assert rephrase.ask_llm({"prompt": ""}, "The capital is <span class=cloze>[...]</span> of what?") is None  # never drop a blank
 BLANK = 'The <span class="cloze" data-cloze="x">[...]</span> command prints the config.'

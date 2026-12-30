@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v1.2.1 (2026-12-30)
+
+### Bug Fixes
+
+- Leave cards that aren't written as questions unchanged
+  ([#2](https://github.com/AloisTh1/Anki-Review-LLM/pull/2),
+  [`81adf47`](https://github.com/AloisTh1/Anki-Review-LLM/commit/81adf475eebc4e3a839577894a7220d61d77498e))
+
+
 ## v1.2.0 (2026-12-30)
 
 ### Continuous Integration

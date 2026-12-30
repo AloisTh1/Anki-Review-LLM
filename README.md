@@ -44,7 +44,7 @@ Tested on Anki 26.11 for Linux with Ollama. AnkiDroid and AnkiMobile don't run a
 
 - **The model can change the meaning of a question.** Compare with the original on the answer side when an answer surprises you.
 - **You sometimes wait.** If a wording isn't ready, the card says "The model is rewording this question…" instead of showing the original. After 30 seconds, the original comes back.
-- **Some questions keep their wording.** This happens under four words, or when the model's reply is unusable. Long cards with many blanks are the hardest.
+- **Some questions keep their wording.** This happens under four words, when the card isn't written as a question or a cloze ("Hannibal is defeated by Rome"), or when the model's reply is unusable. Long cards with many blanks are the hardest.
 - **If Ollama isn't running**, you see your original questions.
 
 ## Privacy
