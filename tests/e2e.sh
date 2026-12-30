@@ -8,7 +8,8 @@ trap 'rm -rf "$base"' EXIT
 export ARL_MODEL="$2" ARL_OUT="${ARL_OUT:-$base}"
 addon="$base/addons21/anki_review_llm"
 mkdir -p "$addon" "$base/addons21/arl_e2e"
-python3 -m zipfile -e "$repo/$(sh "$repo/build.sh")" "$addon"
+export ARL_PACKAGE="$repo/$(sh "$repo/build.sh")"
+python3 -m zipfile -e "$ARL_PACKAGE" "$addon"
 printf '{"config": {"base_url": "%s"}}' "$1" > "$addon/meta.json"
 cp "$repo/tests/e2e_driver.py" "$base/addons21/arl_e2e/__init__.py"
 # A fresh profile would stop on the language dialog.
