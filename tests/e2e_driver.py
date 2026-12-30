@@ -43,7 +43,7 @@ def click(name):
 
 
 def until(code):
-    end = time.time() + 90
+    end = time.time() + 30
     while not (yield from js(code)):
         assert time.time() < end, "timeout: " + code
         yield from pause(0.3)
