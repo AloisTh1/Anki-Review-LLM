@@ -156,6 +156,34 @@ def scenario():
     yield from pause(1)
     setup.save(arl.ADDON, skip_fields={})
 
+    # Advanced: test an unsaved prompt on real cards, then save it.
+    setup.open_window(arl.ADDON)
+    w = setup.window
+    yield from wait(lambda: w.advanced.isVisible(), "Advanced")
+    w.advanced.click()
+    adv = w.findChild(importlib.import_module("anki_review_llm.advanced").Advanced)
+    yield from wait(lambda: adv.model.count(), "model list")
+    assert adv.model.currentText() == os.environ["ARL_MODEL"]
+    adv.test.click()
+    yield from wait(lambda: adv.test.isEnabled(), "test on cards")
+    cells = lambda column: [adv.table.item(i, column).text() for i in range(adv.table.rowCount())]
+    first = cells(0)
+    print(list(zip(first, cells(1))), adv.status.text())
+    assert len(first) == 4 and "…" not in cells(1) and "NULL in the columns of the right table." in cells(2)
+    yield from shot(adv, "advanced")
+    default = adv.prompt.toPlainText()
+    adv.prompt.setPlainText(default + " Start with the word Tell.")
+    adv.test.click()
+    yield from wait(lambda: adv.test.isEnabled(), "second test")
+    assert cells(0) == first, "the cards must stay the same between two tests"
+    assert arl.config()["prompt"] == default, "a test must not save"
+    adv.accept()
+    assert arl.config()["prompt"].endswith("Tell.") and not w.isVisible()
+    stored = mw.addonManager.addonMeta(arl.ADDON)["config"]
+    assert "prompt" in stored and "temperature" not in stored, stored
+    setup.save(arl.ADDON, prompt=default)
+    assert "prompt" not in mw.addonManager.addonMeta(arl.ADDON)["config"]
+
     # A fresh Ollama: one click downloads a model.
     server = ThreadingHTTPServer(("127.0.0.1", 0), NewOllama)
     Thread(target=server.serve_forever, daemon=True).start()
