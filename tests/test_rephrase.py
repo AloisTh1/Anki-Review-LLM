@@ -24,6 +24,8 @@ assert rephrase.unmask(masked, "", tokens) is None
 two = rephrase.mark("One two three four?") + "<hr>" + rephrase.mark("short?") + rephrase.mark("One two three four?")
 assert rephrase.marked(two) == ["One two three four?"]
 assert rephrase.marked(rephrase.mark("Hannibal is defeated by Rome.")) == []  # asks for a date, but doesn't say so
+assert rephrase.marked(rephrase.mark("Hannibal is defeated by Rome."), statements=True) != []
+assert rephrase.marked(rephrase.mark("Capital of Peru?"), min_words=3) != []
 assert rephrase.marked(rephrase.mark('Look at this map here <img src="a.png?x">')) == []
 assert rephrase.marked(rephrase.mark('Rome wins in <span class="cloze">[...]</span> against Hannibal')) != []
 assert not rephrase.has_words('<img src="a.png"> [sound:x.mp3]')
@@ -67,7 +69,7 @@ assert rephrase.pick({"a:30b": 18_600_000_000, "b:8b": 5_200_000_000, "c:1b": 90
 real, replies = rephrase.get_json, {}
 
 
-def fake(url, timeout=3):
+def fake(url, key=""):
     if url not in replies:
         raise ConnectionRefusedError(url)
     return replies[url]
@@ -88,5 +90,11 @@ replies[O + "/api/tags"] = {"models": [
     {"name": "big:cloud", "size": 1, "remote_host": "https://ollama.com"},
 ]}
 assert rephrase.detect() == (O + "/v1", {"qwen3:8b": 5})
+seen = {}
+rephrase.get_json = lambda url, key="": seen.setdefault(url, key) and {} or {}
+rephrase.detect("http://example.test/v1", "secret")
+assert {u for u, k in seen.items() if k} == {"http://example.test/api/tags", "http://example.test/v1/models"}, seen  # the key goes to its own server only
 rephrase.get_json = real
+cfg = {"model": "a", "prompt": "p"}
+assert rephrase.digest(["q"], cfg) == rephrase.digest(["q"], dict(cfg)) != rephrase.digest(["q"], {**cfg, "prompt": "other"})
 print("TESTS OK")

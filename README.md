@@ -31,6 +31,14 @@ It also finds models in LM Studio. For another OpenAI-compatible server, set its
 
 Tested on Anki 26.11 for Linux with Ollama. AnkiDroid and AnkiMobile don't run add-ons.
 
+## Advanced settings
+
+**Tools > Reworded Questions > Advanced** has the prompt, the server and every other setting. Change the prompt, then click **Test on 5 Cards** to see the result on your own deck before you save. The cards stay the same from one test to the next, so you can compare two prompts.
+
+![The advanced settings, with a test on five cards](docs/advanced.png)
+
+Your settings stay when you update the add-on.
+
 ## Which model
 
 | Model | Download | Notes |
