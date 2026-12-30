@@ -1,3 +1,5 @@
+<img src="docs/icon.svg" alt="" width="96">
+
 # Anki-Review-LLM
 
 If you always see the same sentence, you end up recognizing the sentence. This Anki add-on rewords your questions with an LLM, so each review asks the same thing in different words.
