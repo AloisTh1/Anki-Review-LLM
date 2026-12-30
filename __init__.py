@@ -16,7 +16,6 @@ from . import rephrase, setup
 ADDON = mw.addonManager.addonFromModule(__name__)
 DB_PATH = os.path.join(os.path.dirname(__file__), "user_files", "cache.db")
 AHEAD = 4  # the current card, and the next ones to prepare
-WAIT_MS = 30_000  # then the original question comes back
 WAITING = '<span style="opacity: .6">The model is rewording this question…</span>'
 pending: set[int] = set()
 waiting: Any = None  # the card on screen whose question is hidden until its wording arrives
@@ -36,17 +35,18 @@ def cache() -> rephrase.Cache:
     return _db
 
 
-def questions(card: Any) -> list[str]:
+def questions(card: Any, cfg: dict) -> list[str]:
     """The HTML of each field to reword, as it appears on the question side."""
     note = card.note()
     notetype = note.note_type()
-    skip = config()["skip_fields"].get(notetype["name"], [])
+    skip = cfg["skip_fields"].get(notetype["name"], [])
     marked = mw.col.new_note(notetype)
     marked.tags = note.tags
     marked.fields = [
         rephrase.mark(value) if value and name not in skip else value for name, value in note.items()
     ]
-    return rephrase.marked(mw.prepare_card_text_for_display(marked.ephemeral_card(card.ord).question()))
+    html = mw.prepare_card_text_for_display(marked.ephemeral_card(card.ord).question())
+    return rephrase.marked(html, cfg["min_words"], cfg["statements"])
 
 
 def prepare(card_id: int, parts: list[str]) -> None:
@@ -62,7 +62,7 @@ def prepare(card_id: int, parts: list[str]) -> None:
         failed = False
         try:
             # An unusable reply is stored as null: the question then keeps its wording, without a wait.
-            cache().put(card_id, rephrase.digest(parts), json.dumps(future.result()))
+            cache().put(card_id, rephrase.digest(parts, cfg), json.dumps(future.result()))
         except Exception as e:  # keep reviewing with the original
             failed = True
             if not warned:
@@ -101,12 +101,13 @@ def active() -> bool:
 
 
 def prepare_ahead() -> None:
+    cfg = config()
     for queued in mw.col.sched.get_queued_cards(fetch_limit=AHEAD).cards:
         card = mw.col.get_card(queued.card.id)
         if mw.reviewer.card and card.id == mw.reviewer.card.id:
             continue
-        parts = questions(card)
-        if parts and not cache().get(card.id, rephrase.digest(parts)):
+        parts = questions(card, cfg)
+        if parts and not cache().get(card.id, rephrase.digest(parts, cfg)):
             prepare(card.id, parts)
 
 
@@ -115,16 +116,17 @@ def on_card_will_show(text: str, card: Any, kind: str) -> str:
     if kind != "reviewQuestion" or show_original or not active():
         return text
     waiting = None
-    parts = questions(card)
+    cfg = config()
+    parts = questions(card, cfg)
     if not any(part in text for part in parts):
         return text
-    stored = cache().get(card.id, rephrase.digest(parts))
+    stored = cache().get(card.id, rephrase.digest(parts, cfg))
     prepare(card.id, parts)  # for now if there is none yet, or a different one for next time
     if stored:
         wordings = json.loads(stored)
     else:
         waiting = card
-        QTimer.singleShot(WAIT_MS, lambda: reveal(card, True))
+        QTimer.singleShot(cfg["wait_s"] * 1000, lambda: reveal(card, True))
         wordings = [WAITING] + [" "] * (len(parts) - 1)
     for part, wording in zip(parts, wordings):
         text = text.replace(part, wording or part)
