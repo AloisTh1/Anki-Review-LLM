@@ -35,14 +35,19 @@ def mark(value: str) -> str:
 
 
 def marked(html: str) -> list[str]:
-    """Rendered fields that hold a sentence, without duplicates."""
+    """Rendered fields that ask something in a sentence, without duplicates."""
     found = re.findall(f"{OPEN}([^{OPEN}{CLOSE}]*){CLOSE}", html)
-    return [part for part in dict.fromkeys(found) if has_words(part)]
+    return [part for part in dict.fromkeys(found) if has_words(part) and ('class="cloze"' in part or asks(part))]
 
 
 def has_words(body: str) -> bool:
     # Under 4 words (a date, a single term) there is no sentence to reword; the LLM invents a question instead.
     return len(re.findall(r"\w+", PROTECTED.sub(" ", body))) >= 4
+
+
+def asks(body: str) -> bool:
+    # "Hannibal is defeated by Rome" may ask for a date: only the answer tells, so the LLM would ask something else.
+    return bool(re.search("[?？؟]", PROTECTED.sub(" ", body)))
 
 
 def digest(parts: list[str]) -> str:
@@ -101,7 +106,7 @@ def ask_llm(cfg: dict, body: str) -> str | None:
         if blanks:
             prompt += BLANK.format(" and ".join(blanks))
         text = unmask(masked, chat(cfg, prompt + " /no_think", masked), tokens)
-        if text and not (blanks and "?" in text and "?" not in attempt):  # a question loses the clues
+        if text and asks(text) == asks(attempt):  # a blank turned into a question loses its clues, and vice versa
             return start + text + end
     return None
 
