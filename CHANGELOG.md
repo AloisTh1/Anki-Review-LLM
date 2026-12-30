@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v1.3.0 (2026-12-30)
+
+### Features
+
+- Add advanced settings with a prompt test on your cards
+  ([#3](https://github.com/AloisTh1/Anki-Review-LLM/pull/3),
+  [`d49b054`](https://github.com/AloisTh1/Anki-Review-LLM/commit/d49b054a1ee5844566a0748874849c14680dee5e))
+
+
 ## v1.2.1 (2026-12-30)
 
 ### Bug Fixes
