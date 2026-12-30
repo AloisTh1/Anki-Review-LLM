@@ -1,6 +1,7 @@
 """Run: python3 tests/test_rephrase.py"""
 
 import os
+import re
 import sys
 import tempfile
 
@@ -10,12 +11,12 @@ import rephrase  # noqa: E402
 CLOZE = 'La <b>mitochondrie</b> produit de l\'<span class="cloze" data-cloze="ATP">[...]</span> \\(x^2\\).'
 
 masked, tokens = rephrase.mask(CLOZE)
-assert "ATP" not in masked and "<" not in masked and masked.count("⟦") == 6, masked
-ok = "Sous forme ⟦0⟧mitochondrie⟦1⟧ de ⟦2⟧⟦3⟧⟦4⟧ ⟦5⟧, quoi ?"
+assert "ATP" not in masked and "<" not in masked and masked.count("⟦") == 3, masked
+ok = "Sous forme ⟦0⟧mitochondrie⟦1⟧ de ⟦2⟧, quoi ?"
 assert rephrase.unmask(masked, ok, tokens).startswith("Sous forme <b>mitochondrie</b>")
 assert rephrase.unmask(masked, "```\n" + ok + "\n```", tokens) is not None
 assert rephrase.unmask(masked, masked, tokens) is None  # unchanged
-assert rephrase.unmask(masked, ok.replace("⟦5⟧", ""), tokens) is None  # dropped MathJax
+assert rephrase.unmask(masked, ok.replace("⟦2⟧", ""), tokens) is None  # dropped MathJax
 assert rephrase.unmask(masked, ok.replace("⟦0⟧mitochondrie⟦1⟧", "⟦1⟧mitochondrie⟦0⟧"), tokens) is None
 assert rephrase.unmask(masked, ok + "<script>x</script>", tokens) is None  # new HTML
 assert rephrase.unmask(masked, "", tokens) is None
@@ -31,19 +32,53 @@ with tempfile.TemporaryDirectory() as d:
     c.put(1, "h", "A")
     c.put(1, "h", "B")
     assert c.get(1, "h") == "B" and c.get(1, "other") is None  # edited note -> stale wording ignored
-    c.reject(1, "B")
-    assert c.get(1, "h") is None and c.is_rejected(1, "B") and not c.is_rejected(2, "B")
 
-assert rephrase.plain("<style>.a{}</style><b>5 &lt; 6</b><br>x<script>y()</script>") == "5 < 6 x"
-assert rephrase.parse_verdict("PARTIAL: Missing the date.") == ("partial", "Missing the date.")
-assert rephrase.parse_verdict("**Correct** - yes") == ("correct", "yes")
-assert rephrase.parse_verdict("Correctly put") == ("", "Correctly put")
 
 # Image Occlusion: the template's script must stay one opaque token, not text the model can move.
 IO = '<div>[Deck::Tags]</div><div id="h">Organes</div><script>aFade=50;var mask=1;</script>'
 masked, tokens = rephrase.mask(IO)
-assert "aFade" not in masked and tokens[-1].startswith("<script>"), masked
+assert "aFade" not in masked and "<script>aFade" in tokens[-1], masked
 DATE = '<div>[Deck::Tags]</div><br><div class="answerdiv"><span class="qa">Q. </span>ca. 7th century</div>'
 assert not rephrase.has_words(DATE)
-assert '<span class="qa">Q. </span>' in rephrase.mask(DATE)[1]
+assert "Q." not in rephrase.mask(DATE)[0]
+sent = []
+
+
+def small_model(cfg, system, user):  # loses the first placeholder it sees
+    sent.append(user)
+    return "Reworded " + "".join(re.findall(r"⟦\d+⟧", user)[1:])
+
+
+real_chat, rephrase.chat = rephrase.chat, small_model
+assert rephrase.ask_llm({"prompt": ""}, "<div>What is <b>push</b> here?</div><script>x<y</script>") == "<div>Reworded</div><script>x<y</script>"
+assert sent == ["What is ⟦0⟧push⟦1⟧ here?", "What is push here?"], sent
+assert rephrase.ask_llm({"prompt": ""}, "The capital is <span class=cloze>[...]</span> of what?") is None  # never drop a blank
+rephrase.chat = real_chat
+
+assert rephrase.pick({"a:30b": 18_600_000_000, "b:8b": 5_200_000_000, "c:1b": 900_000_000}) == "b:8b"
+real, replies = rephrase.get_json, {}
+
+
+def fake(url, timeout=3):
+    if url not in replies:
+        raise ConnectionRefusedError(url)
+    return replies[url]
+
+
+rephrase.get_json = fake
+O, L = "http://localhost:11434", "http://localhost:1234"
+assert rephrase.detect() == ("", {})
+replies[L + "/v1/models"] = {"data": []}
+assert rephrase.detect() == ("", {})  # LM Studio without a model can't download one for us
+replies[O + "/api/tags"] = {"models": []}
+assert rephrase.detect("http://localhost:9/v1") == (O + "/v1", {})
+replies[L + "/v1/models"] = {"data": [{"id": "gemma"}, {"id": "text-embed"}]}
+assert rephrase.detect() == (L + "/v1", {"gemma": 0})
+replies[O + "/api/tags"] = {"models": [
+    {"name": "qwen3:8b", "size": 5, "capabilities": ["completion"]},
+    {"name": "bge", "size": 1, "capabilities": ["embedding"]},
+    {"name": "big:cloud", "size": 1, "remote_host": "https://ollama.com"},
+]}
+assert rephrase.detect() == (O + "/v1", {"qwen3:8b": 5})
+rephrase.get_json = real
 print("TESTS OK")

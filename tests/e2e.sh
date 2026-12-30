@@ -5,11 +5,11 @@ set -eu
 repo=$(cd "$(dirname "$0")/.." && pwd)
 base=$(mktemp -d)
 trap 'rm -rf "$base"' EXIT
-export ARL_OUT="${ARL_OUT:-$base}"
+export ARL_MODEL="$2" ARL_OUT="${ARL_OUT:-$base}"
 addon="$base/addons21/anki_review_llm"
 mkdir -p "$addon" "$base/addons21/arl_e2e"
 python3 -m zipfile -e "$repo/$(sh "$repo/build.sh")" "$addon"
-printf '{"config": {"base_url": "%s", "model": "%s"}}' "$1" "$2" > "$addon/meta.json"
+printf '{"config": {"base_url": "%s"}}' "$1" > "$addon/meta.json"
 cp "$repo/tests/e2e_driver.py" "$base/addons21/arl_e2e/__init__.py"
 # A fresh profile would stop on the language dialog.
 "$(head -1 "$(command -v anki)" | cut -c3-)" - "$base" <<'PY'

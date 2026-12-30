@@ -3,15 +3,26 @@
 from __future__ import annotations
 
 import hashlib
-import html
 import json
 import os
 import re
 import sqlite3
+import urllib.error
 import urllib.request
+from typing import Callable
 
-# Tokens the LLM must give back untouched: whole <script>/<style> blocks and "Q." labels, HTML tags, MathJax, [cloze]/[bracketed] placeholders.
-PROTECTED = re.compile(r"<(script|style)\b.*?</\1>|<span class=\"qa\">[^<]*</span>|<[^>]+>|\\\(.*?\\\)|\\\[.*?\\\]|\[[^\]<]*\]", re.S)
+OLLAMA = "http://localhost:11434/v1"
+LM_STUDIO = "http://localhost:1234/v1"
+
+# What the LLM must give back untouched: whole <script>/<style> blocks and "Q." labels, HTML tags, MathJax, [cloze]/[bracketed] placeholders.
+TOKEN = r"<script\b.*?</script>|<style\b.*?</style>|<span class=\"qa\">[^<]*</span>|<[^>]+>|\\\(.*?\\\)|\\\[.*?\\\]|\[[^\]<]*\]"
+# Neighbours travel as one placeholder: the fewer there are, the fewer a small model loses.
+PROTECTED = re.compile(rf"(?:{TOKEN})(?:\s*(?:{TOKEN}))*", re.S)
+# Layout around the question. The model never sees it.
+LAYOUT = r"(?:\s|</?(?:div|p|br|hr)\b[^>]*>|<script\b.*?</script>|<style\b.*?</style>|<span class=\"qa\">[^<]*</span>)*"
+EDGES = re.compile(rf"({LAYOUT})(.*?)({LAYOUT})", re.S)
+KEEP = " Keep every placeholder like ⟦0⟧ exactly once, in the same order."
+EMPHASIS = re.compile(r"</?(?:b|i|u|em|strong)\b[^>]*>")
 STYLE = re.compile(r"^(<style>.*?</style>)", re.S)
 
 
@@ -70,25 +81,83 @@ def chat(cfg: dict, system: str, user: str) -> str:
 
 
 def ask_llm(cfg: dict, body: str) -> str | None:
-    masked, tokens = mask(body)
-    return unmask(masked, chat(cfg, cfg["prompt"], masked), tokens)
+    start, core, end = EDGES.fullmatch(body).groups()
+    # Small models often misplace bold and italics. A reworded question without them beats no rewording.
+    bare = EMPHASIS.sub("", core)
+    for attempt in (core, bare, bare):
+        masked, tokens = mask(attempt)
+        # Without a placeholder in the question, mentioning them makes some models invent one.
+        text = unmask(masked, chat(cfg, cfg["prompt"] + (KEEP if tokens else "") + " /no_think", masked), tokens)
+        if text:
+            return start + text + end
+    return None
 
 
-def plain(markup: str) -> str:
-    """Card HTML as the text a reader sees, for the answer check."""
-    markup = re.sub(r"<(script|style)\b.*?</\1>", " ", markup, flags=re.S)
-    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", markup)).split())
+def get_json(url: str, timeout: float = 3) -> dict:
+    with urllib.request.urlopen(url, timeout=timeout) as r:
+        return json.load(r)
 
 
-def parse_verdict(reply: str) -> tuple[str, str]:
-    """Split "PARTIAL: reason" into ("partial", "reason"); an unlabelled reply is shown as is."""
-    m = re.match(r"\W*(correct|partial|wrong)\b\W*(.*)", reply, re.S | re.I)
-    return (m.group(1).lower(), m.group(2).strip()) if m else ("", reply)
+def list_models(base: str) -> dict[str, int]:
+    """Usable models at an OpenAI-compatible address, with their size in bytes when the server gives it."""
+    try:
+        models = get_json(base.removesuffix("/v1") + "/api/tags")["models"]
+    except (OSError, ValueError, KeyError):  # not Ollama
+        return {m["id"]: 0 for m in get_json(base + "/models")["data"] if "embed" not in m["id"]}
+    return {
+        m["name"]: m["size"]
+        for m in models
+        # Skip embedding models, and Ollama's cloud models: they would send cards over the internet.
+        if "completion" in m.get("capabilities", ["completion"]) and "embed" not in m["name"] and not m.get("remote_host")
+    }
 
 
-def check_answer(cfg: dict, question: str, answer: str, typed: str) -> tuple[str, str]:
-    user = f"Question:\n{plain(question)}\n\nBack of the card:\n{plain(answer)}\n\nLearner's answer:\n{typed}"
-    return parse_verdict(chat(cfg, cfg["check_prompt"], user))
+def detect(configured: str = "") -> tuple[str, dict[str, int]]:
+    """(address, models). Models are empty if Ollama has none yet; the address is empty if nothing runs."""
+    empty = ""
+    for base in dict.fromkeys(filter(None, (configured.rstrip("/"), OLLAMA, LM_STUDIO))):
+        try:
+            models = list_models(base)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if models:
+            return base, models
+        if base != LM_STUDIO:
+            empty = empty or base
+    return empty, {}
+
+
+def pick(models: dict[str, int]) -> str:
+    """Closest to 5 GB: smaller models reword badly, bigger ones are slow on most computers."""
+    return min(models, key=lambda name: abs(models[name] - 5e9))
+
+
+def pull(base: str, model: str, progress: Callable[[int], bool]) -> None:
+    """Download a model through Ollama. Stops when progress() returns False."""
+    req = urllib.request.Request(base.removesuffix("/v1") + "/api/pull", json.dumps({"model": model}).encode())
+    with urllib.request.urlopen(req, timeout=120) as r:
+        for line in r:
+            step = json.loads(line)
+            if step.get("error"):
+                raise RuntimeError(step["error"])
+            if step.get("status") == "success":
+                return
+            if step.get("total") and not progress(100 * step.get("completed", 0) // step["total"]):
+                return
+    raise RuntimeError("the connection closed early")
+
+
+def explain(error: Exception, model: str) -> str:
+    where = "Open Tools > Reworded Questions"
+    if isinstance(error, urllib.error.HTTPError):
+        if error.code == 404:
+            return f"The model {model} isn't installed anymore. {where} to pick another one."
+        return f"The model {model} returned an error ({error.code}). {where} to pick another one."
+    if isinstance(error, TimeoutError):
+        return f"The model {model} took too long to answer. {where} to pick a smaller one."
+    if isinstance(error, OSError):
+        return "Ollama isn't running, so you'll see your original questions. Open Ollama to get new wordings."
+    return f"The model {model} failed: {error}. {where} to pick another one."
 
 
 class Cache:
@@ -100,21 +169,12 @@ class Cache:
         self.db.execute(
             "create table if not exists rephrased (card_id integer primary key, src text, text text)"
         )
-        self.db.execute("create table if not exists rejected (card_id integer, text text)")
 
     def get(self, card_id: int, src: str) -> str | None:
         row = self.db.execute(
             "select text from rephrased where card_id=? and src=?", (card_id, src)
         ).fetchone()
         return row[0] if row else None
-
-    def reject(self, card_id: int, text: str) -> None:
-        self.db.execute("insert into rejected values (?,?)", (card_id, text))
-        self.db.execute("delete from rephrased where card_id=? and text=?", (card_id, text))
-        self.db.commit()
-
-    def is_rejected(self, card_id: int, text: str) -> bool:
-        return bool(self.db.execute("select 1 from rejected where card_id=? and text=?", (card_id, text)).fetchone())
 
     def put(self, card_id: int, src: str, text: str) -> None:
         self.db.execute("replace into rephrased values (?,?,?)", (card_id, src, text))
