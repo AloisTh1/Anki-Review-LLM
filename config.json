@@ -6,5 +6,12 @@
     "temperature": 0.7,
     "timeout_s": 120,
     "prompt": "Reword the flashcard question you receive: change the sentence structure and the everyday words, so it asks for exactly the same thing and has exactly the same correct answer. Keep the same language. Keep names, technical terms and key words (e.g. capital, derivative) unchanged. Do not answer it and do not add hints or information. Keep every placeholder like ⟦0⟧ exactly once, in the same order. Reply with the reworded question only. /no_think",
-    "reasoning_effort": "none"
+    "reasoning_effort": "none",
+    "check_prompt": "You check a flashcard answer against the back of the card. Judge the meaning, not the wording; ignore spelling, brevity and extra correct details. Reply on one line: CORRECT, PARTIAL or WRONG, then a colon, then one sentence of at most 20 words, in the language of the question, addressed to the learner as \"you\". For PARTIAL or WRONG, name what is missing or wrong. For CORRECT, state the key point and add no criticism. Use only the back of the card as the truth. /no_think",
+    "answer_box": true,
+    "shortcuts": {
+        "toggle": "W",
+        "reword": "Shift+W",
+        "answer": "T"
+    }
 }
