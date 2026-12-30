@@ -58,12 +58,12 @@ HTML, MathJax, images, sounds and cloze blanks are replaced with placeholders be
 ```sh
 ln -s "$PWD" ~/.local/share/Anki2/addons21/anki_review_llm
 python3 tests/test_rephrase.py
-tests/e2e.sh http://localhost:11434/v1 qwen3:8b
+sh tests/e2e.sh http://localhost:11434/v1 qwen3:8b
 ```
 
 The second test runs a full review in a throwaway Anki profile, with a real model. It needs Linux and a system-wide Anki.
 
-`./build.sh` writes the package to `dist/`.
+`sh build.sh` writes the package to `dist/`.
 
 ## License
 
