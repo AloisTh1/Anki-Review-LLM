@@ -1,0 +1,10 @@
+#arl { max-width: 36em; margin: 2em auto 1em; font: 15px/1.4 system-ui, sans-serif; text-align: center; }
+#arl [hidden], #arl[hidden] { display: none; }
+#arl .arl-box { box-sizing: border-box; width: 100%; padding: .5em; font: inherit; resize: vertical; color: var(--fg); background: var(--canvas-elevated); border: 1px solid var(--border); border-radius: 6px; }
+#arl .arl-buttons { margin-top: .5em; }
+#arl button { margin: 0 .2em; padding: .3em .8em; font: inherit; font-size: 13px; }
+#arl .arl-status { min-height: 1.4em; margin-top: .6em; color: var(--fg); }
+#arl .arl-status[data-verdict]:not([data-verdict=""]) { padding: .5em .8em; text-align: left; background: var(--canvas-elevated); border-left: 4px solid; border-radius: 4px; }
+#arl [data-verdict="correct"] { border-color: #2e9e5b !important; }
+#arl [data-verdict="partial"] { border-color: #d98a00 !important; }
+#arl [data-verdict="wrong"] { border-color: #d64545 !important; }
