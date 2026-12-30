@@ -8,4 +8,5 @@ To pick a model with a few clicks, close this window and open Tools > Reworded Q
 - `temperature`: higher values vary the wording more.
 - `timeout_s`: seconds before a request is dropped.
 - `prompt`: instructions for rewording.
+- `skip_fields`: fields that keep their wording, by note type. **Choose Cards** in Tools > Reworded Questions fills this in.
 - `setup_shown`: `true` once the setup window has opened by itself.

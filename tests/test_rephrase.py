@@ -21,8 +21,8 @@ assert rephrase.unmask(masked, ok.replace("⟦0⟧mitochondrie⟦1⟧", "⟦1⟧
 assert rephrase.unmask(masked, ok + "<script>x</script>", tokens) is None  # new HTML
 assert rephrase.unmask(masked, "", tokens) is None
 
-assert rephrase.split_style("<style>.c{}</style><b>Q</b>") == ("<style>.c{}</style>", "<b>Q</b>")
-assert rephrase.split_style("Q") == ("", "Q")
+two = rephrase.mark("One two three four") + "<hr>" + rephrase.mark("short") + rephrase.mark("One two three four")
+assert rephrase.marked(two) == ["One two three four"]
 assert not rephrase.has_words('<img src="a.png"> [sound:x.mp3]')
 assert rephrase.has_words("Capitale de l'Australie ?")
 
@@ -53,6 +53,11 @@ real_chat, rephrase.chat = rephrase.chat, small_model
 assert rephrase.ask_llm({"prompt": ""}, "<div>What is <b>push</b> here?</div><script>x<y</script>") == "<div>Reworded</div><script>x<y</script>"
 assert sent == ["What is ⟦0⟧push⟦1⟧ here?", "What is push here?"], sent
 assert rephrase.ask_llm({"prompt": ""}, "The capital is <span class=cloze>[...]</span> of what?") is None  # never drop a blank
+BLANK = 'The <span class="cloze" data-cloze="x">[...]</span> command prints the config.'
+rephrase.chat = lambda cfg, system, user: "What does the ⟦0⟧ command print?"
+assert rephrase.ask_llm({"prompt": ""}, BLANK) is None  # the clue is gone
+rephrase.chat = lambda cfg, system, user: "To print the config, run ⟦0⟧." if "blank" in system else "?"
+assert rephrase.ask_llm({"prompt": ""}, BLANK).startswith("To print the config, run <span")
 rephrase.chat = real_chat
 
 assert rephrase.pick({"a:30b": 18_600_000_000, "b:8b": 5_200_000_000, "c:1b": 900_000_000}) == "b:8b"

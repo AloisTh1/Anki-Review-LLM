@@ -22,13 +22,22 @@ PROTECTED = re.compile(rf"(?:{TOKEN})(?:\s*(?:{TOKEN}))*", re.S)
 LAYOUT = r"(?:\s|</?(?:div|p|br|hr)\b[^>]*>|<script\b.*?</script>|<style\b.*?</style>|<span class=\"qa\">[^<]*</span>)*"
 EDGES = re.compile(rf"({LAYOUT})(.*?)({LAYOUT})", re.S)
 KEEP = " Keep every placeholder like ⟦0⟧ exactly once, in the same order."
+BLANK = (
+    " This card is a fill-in-the-blank sentence, and {} is the blank. Reply with a statement that still has the blank,"
+    " never with a question. Keep every fact of the sentence: they are the clues that let the reader find the missing words."
+)
 EMPHASIS = re.compile(r"</?(?:b|i|u|em|strong)\b[^>]*>")
-STYLE = re.compile(r"^(<style>.*?</style>)", re.S)
+OPEN, CLOSE = "\ue0a1", "\ue0a2"  # private characters that no card contains
 
 
-def split_style(text: str) -> tuple[str, str]:
-    m = STYLE.match(text)
-    return (m.group(1), text[m.end() :]) if m else ("", text)
+def mark(value: str) -> str:
+    return OPEN + value + CLOSE
+
+
+def marked(html: str) -> list[str]:
+    """Rendered fields that hold a sentence, without duplicates."""
+    found = re.findall(f"{OPEN}([^{OPEN}{CLOSE}]*){CLOSE}", html)
+    return [part for part in dict.fromkeys(found) if has_words(part)]
 
 
 def has_words(body: str) -> bool:
@@ -36,8 +45,8 @@ def has_words(body: str) -> bool:
     return len(re.findall(r"\w+", PROTECTED.sub(" ", body))) >= 4
 
 
-def digest(body: str) -> str:
-    return hashlib.sha1(body.encode()).hexdigest()
+def digest(parts: list[str]) -> str:
+    return hashlib.sha1(json.dumps(parts).encode()).hexdigest()
 
 
 def mask(body: str) -> tuple[str, list[str]]:
@@ -87,8 +96,12 @@ def ask_llm(cfg: dict, body: str) -> str | None:
     for attempt in (core, bare, bare):
         masked, tokens = mask(attempt)
         # Without a placeholder in the question, mentioning them makes some models invent one.
-        text = unmask(masked, chat(cfg, cfg["prompt"] + (KEEP if tokens else "") + " /no_think", masked), tokens)
-        if text:
+        prompt = cfg["prompt"] + (KEEP if tokens else "")
+        blanks = [f"⟦{i}⟧" for i, token in enumerate(tokens) if 'class="cloze"' in token]
+        if blanks:
+            prompt += BLANK.format(" and ".join(blanks))
+        text = unmask(masked, chat(cfg, prompt + " /no_think", masked), tokens)
+        if text and not (blanks and "?" in text and "?" not in attempt):  # a question loses the clues
             return start + text + end
     return None
 
