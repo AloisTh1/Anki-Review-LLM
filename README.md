@@ -69,6 +69,19 @@ The second test runs the setup and a review in a throwaway Anki profile, with a 
 
 `sh build.sh` writes the package to `dist/`.
 
+### Release
+
+Work on a branch and open a pull request. Its title starts with a type, and merging it into `main` publishes the release:
+
+| Title | Example version change |
+|---|---|
+| `fix: …` | 1.2.0 → 1.2.1 |
+| `feat: …` | 1.2.0 → 1.3.0 |
+| `feat!: …`, for a change that breaks existing setups | 1.2.0 → 2.0.0 |
+| `docs: …`, `ci: …`, `test: …` | No release |
+
+Squash the pull request, so its title becomes the commit message. Don't edit the version in `manifest.json`: the workflow does it.
+
 ## License
 
 [MIT](LICENSE.txt)

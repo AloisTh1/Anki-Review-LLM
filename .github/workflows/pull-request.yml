@@ -1,0 +1,29 @@
+name: Pull request
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! printf '%s' "$TITLE" | grep -qE '^(feat|fix|perf|docs|refactor|test|build|ci|chore|style|revert)(\([^)]+\))?!?: .+'; then
+            echo "::error::The title must start with a type, for example 'fix: keep images in reworded questions'."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Run tests
+        run: python3 tests/test_rephrase.py
+
+      - name: Build the package
+        run: sh build.sh
