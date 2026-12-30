@@ -21,6 +21,12 @@ You review as usual. The answer side shows your original question, and your note
 
 To change the model later, open Tools > Reworded Questions.
 
+## Choose which cards are reworded
+
+Basic and cloze cards are both reworded. To leave some out, open Tools > Reworded Questions and click **Choose Cards**. Uncheck a note type, or only some of its fields.
+
+![The list of note types and fields](docs/cards.png)
+
 It also finds models in LM Studio. For another OpenAI-compatible server, set its address in Tools > Add-ons > Anki-Review-LLM > Config. [config.md](config.md) describes every setting.
 
 Tested on Anki 26.11 for Linux with Ollama. AnkiDroid and AnkiMobile don't run add-ons.
@@ -37,7 +43,8 @@ Tested on Anki 26.11 for Linux with Ollama. AnkiDroid and AnkiMobile don't run a
 ## What can go wrong
 
 - **The model can change the meaning of a question.** Compare with the original on the answer side when an answer surprises you.
-- **Some questions keep their wording.** This happens under four words, when the model's reply is unusable, or when the wording isn't ready yet.
+- **You sometimes wait.** If a wording isn't ready, the card says "The model is rewording this question…" instead of showing the original. After 30 seconds, the original comes back.
+- **Some questions keep their wording.** This happens under four words, or when the model's reply is unusable. Long cards with many blanks are the hardest.
 - **If Ollama isn't running**, you see your original questions.
 
 ## Privacy
@@ -61,6 +68,19 @@ sh tests/e2e.sh http://localhost:11434/v1 qwen3:8b
 The second test runs the setup and a review in a throwaway Anki profile, with a real model. It needs Linux and a system-wide Anki.
 
 `sh build.sh` writes the package to `dist/`.
+
+### Release
+
+Work on a branch and open a pull request. Its title starts with a type, and merging it into `main` publishes the release:
+
+| Title | Example version change |
+|---|---|
+| `fix: …` | 1.2.0 → 1.2.1 |
+| `feat: …` | 1.2.0 → 1.3.0 |
+| `feat!: …`, for a change that breaks existing setups | 1.2.0 → 2.0.0 |
+| `docs: …`, `ci: …`, `test: …` | No release |
+
+Squash the pull request, so its title becomes the commit message. Don't edit the version in `manifest.json`: the workflow does it.
 
 ## License
 

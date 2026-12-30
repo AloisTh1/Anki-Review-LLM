@@ -114,6 +114,48 @@ def scenario():
         yield from pause(1.2)
     assert before == col.db.list("select flds from notes order by id"), "a note was modified"
 
+    # No wording yet: the original stays hidden, then the wording replaces the message.
+    cloze = "The {{c1::kubectl config view}} command prints the kubeconfig that is currently loaded."
+    n = col.new_note(col.models.by_name("Cloze"))
+    n["Text"] = cloze
+    col.add_note(n, 1)
+    fast = arl.rephrase.chat
+    arl.rephrase.chat = lambda *a: (time.sleep(2), fast(*a))[1]
+    mw.moveToState("review")
+    yield from pause(1.2)
+    shown = yield from js(text)
+    assert "is rewording" in shown and "kubeconfig" not in shown, shown
+    yield from shot(mw, "waiting")
+    yield from wait(lambda: arl.waiting is None, "cloze wording")
+    yield from pause(0.5)
+    shown = yield from js(text)
+    print("cloze ->", shown)
+    assert "[...]" in shown and "kubectl" not in shown and shown.strip() != "The [...] command prints the kubeconfig that is currently loaded."
+    arl.rephrase.chat = fast
+
+    # An unchecked field keeps its wording.
+    setup.open_window(arl.ADDON)
+    w = setup.window
+    yield from wait(lambda: w.cards.isVisible(), "Choose Cards")
+    w.cards.click()
+    cards = w.findChild(setup.Cards)
+    tops = [cards.tree.topLevelItem(i) for i in range(cards.tree.topLevelItemCount())]
+    assert [t.text(0) for t in tops] == ["Basic", "Cloze"], [t.text(0) for t in tops]
+    cards.tree.expandAll()
+    yield from shot(cards, "cards")
+    tops[1].setCheckState(0, setup.Qt.CheckState.Unchecked)
+    cards.accept()
+    assert arl.config()["skip_fields"] == {"Cloze": ["Text"]}, arl.config()
+    w.close()
+    mw.reviewer._redraw_current_card()
+    yield from pause(1)
+    assert (yield from js(text)).strip() == "The [...] command prints the kubeconfig that is currently loaded."
+    mw.reviewer._showAnswer()
+    yield from pause(0.6)
+    mw.reviewer._answerCard(4)
+    yield from pause(1)
+    setup.save(arl.ADDON, skip_fields={})
+
     # A fresh Ollama: one click downloads a model.
     server = ThreadingHTTPServer(("127.0.0.1", 0), NewOllama)
     Thread(target=server.serve_forever, daemon=True).start()
