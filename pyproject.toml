@@ -1,0 +1,24 @@
+# Only configures releases: the add-on itself has no dependency.
+[tool.semantic_release]
+tag_format = "v{version}"
+version_variables = ["manifest.json:human_version"]
+build_command = "sh build.sh"
+commit_parser = "conventional"
+major_on_zero = false
+allow_zero_version = false
+
+[tool.semantic_release.branches.main]
+match = "main"
+prerelease = false
+
+[tool.semantic_release.changelog]
+mode = "update"
+insertion_flag = "<!-- version list -->"
+
+[tool.semantic_release.changelog.default_templates]
+changelog_file = "CHANGELOG.md"
+output_format = "md"
+
+[tool.semantic_release.publish]
+dist_glob_patterns = ["dist/*"]
+upload_to_vcs_release = true
