@@ -57,6 +57,7 @@ Your settings stay when you update the add-on.
 - **Some questions keep their wording.** This happens under four words, when the card isn't written as a question or a cloze ("Hannibal is defeated by Rome"), or when the model's reply is unusable. Long cards with many blanks are the hardest.
 - **Code, lists, tables and furigana never change.** Only the sentence around them is reworded.
 - **Some languages work less well.** In our tests, `qwen3:8b` changed the meaning of an Arabic question.
+- **A shared deck can contain orders for the model.** The add-on tells the model to ignore them, and shows your original question if the reply adds HTML, a formula or a link, or is far too short or long. A trapped card can still get a misleading wording. The model only writes text: it can't open files or run commands.
 - **If Ollama isn't running**, you see your original questions.
 
 ## Privacy
@@ -76,6 +77,7 @@ ln -s "$PWD" ~/.local/share/Anki2/addons21/anki_review_llm
 python3 tests/test_rephrase.py
 sh tests/e2e.sh http://localhost:11434/v1 qwen3:8b
 sh tests/e2e.sh http://localhost:11434/v1 qwen3:8b medical
+python3 tests/injection.py http://localhost:11434/v1 qwen3:8b  # trapped cards
 ```
 
 The second test runs the setup and a review in a throwaway Anki profile, with a real model. It needs Linux and a system-wide Anki.
