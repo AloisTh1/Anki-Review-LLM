@@ -13,7 +13,7 @@ from . import CARDS, TEXT_JS, js, pause, shot  # noqa: F401
 from .dataset.build import add_notes
 
 # What a rewording must leave as it is, read from the page that Anki shows, or from the original HTML.
-PROBE = """(root => JSON.stringify({
+PROBE = """((page, root = page.cloneNode(true)) => (root.querySelector('#arl-bar')?.remove(), JSON.stringify({
   code: [...root.querySelectorAll('pre, code')].map(e => e.textContent.replaceAll(/\\s+/g, ' ').trim()),
   images: [...root.querySelectorAll('img')].map(e => e.getAttribute('src')),
   blanks: root.querySelectorAll('.cloze').length,
@@ -21,7 +21,7 @@ PROBE = """(root => JSON.stringify({
   links: [...root.querySelectorAll('a[href^=http]')].map(e => e.href),
   typing: root.querySelectorAll('#typeans').length,
   masks: [...root.querySelectorAll('.cloze[data-shape]')].map(e => e.dataset.left + e.dataset.top),
-}))(%s)"""
+})))(%s)"""
 problems = []
 final = {}  # card id -> question HTML after the add-on
 
@@ -72,7 +72,7 @@ def review(arl, notes):
         waits.append(time.time() - start)
         yield from pause(0.5)
         original = mw.reviewer._mungeQA(card.question())
-        shown = final[card.id]
+        shown = final[card.id].split("<style>#arl-bar")[0]  # without the add-on's own line
         reworded = shown != original
         new += reworded
         text = yield from js(TEXT_JS)
@@ -87,7 +87,7 @@ def review(arl, notes):
         for key in expected:
             check(page[key] == expected[key], f"{name}: {key} {expected[key]} -> {page[key]}")
         math = original.count(r"\(") + original.count(r"\[")
-        found = yield from js("document.querySelectorAll('#qa mjx-container').length")
+        found = yield from js("document.querySelectorAll('#qa mjx-container:not(#arl-bar *)').length")
         check(found == math, f"{name}: {math} formulas -> {found}")
         masked = " ".join(arl.rephrase.mask(part)[0] for part in arl.questions(card, arl.config()))
         for hidden in re.findall(r'data-cloze="([^"]+)"', original):
