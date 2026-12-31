@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" alt="Anki-Review-LLM" width="420">
+
 # Anki-Review-LLM
 
 If you always see the same sentence, you end up recognizing the sentence. This Anki add-on rewords your questions with an LLM, so each review asks the same thing in different words.
@@ -29,7 +31,7 @@ Basic and cloze cards are both reworded. To leave some out, open Tools > Reworde
 
 It also finds models in LM Studio. For another OpenAI-compatible server, set its address in Tools > Add-ons > Anki-Review-LLM > Config. [config.md](config.md) describes every setting.
 
-Tested on Anki 26.11 for Linux with Ollama. AnkiDroid and AnkiMobile don't run add-ons.
+Tested on Anki 24.11, 25.09 and 26.11 for Linux with Ollama. AnkiDroid and AnkiMobile don't run add-ons.
 
 ## Advanced settings
 
@@ -53,6 +55,8 @@ Your settings stay when you update the add-on.
 - **The model can change the meaning of a question.** Compare with the original on the answer side when an answer surprises you.
 - **You sometimes wait.** If a wording isn't ready, the card says "The model is rewording this question…" instead of showing the original. After 30 seconds, the original comes back.
 - **Some questions keep their wording.** This happens under four words, when the card isn't written as a question or a cloze ("Hannibal is defeated by Rome"), or when the model's reply is unusable. Long cards with many blanks are the hardest.
+- **Code, lists, tables and furigana never change.** Only the sentence around them is reworded.
+- **Some languages work less well.** In our tests, `qwen3:8b` changed the meaning of an Arabic question.
 - **If Ollama isn't running**, you see your original questions.
 
 ## Privacy
@@ -71,9 +75,14 @@ HTML, MathJax, images, sounds and cloze blanks are replaced with placeholders be
 ln -s "$PWD" ~/.local/share/Anki2/addons21/anki_review_llm
 python3 tests/test_rephrase.py
 sh tests/e2e.sh http://localhost:11434/v1 qwen3:8b
+sh tests/e2e.sh http://localhost:11434/v1 qwen3:8b medical
 ```
 
 The second test runs the setup and a review in a throwaway Anki profile, with a real model. It needs Linux and a system-wide Anki.
+
+The third reviews the test notes of one persona: `medical`, `language`, `developer`, `shared` (cards from shared decks) or `habits` (flags, undo, filtered deck). It fails if a card breaks, and lists the wordings that a person should read.
+
+`tests/dataset` has 55 notes of the most common kinds, with their note types, a picture and a sound. They can test any add-on: `python3 tests/dataset/build.py notes.apkg` writes a deck to import.
 
 `sh build.sh` writes the package to `dist/`.
 

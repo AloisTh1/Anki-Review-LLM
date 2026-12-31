@@ -9,9 +9,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
 from aqt import gui_hooks, mw
-from aqt.qt import QTimer
+from aqt.qt import QPushButton, QTimer
+from aqt.sound import av_player
 
 OUT = os.environ["ARL_OUT"]
+TEXT_JS = "document.getElementById('qa').innerText"
 CARDS = [
     ("What is the difference between a <b>push</b> and a pull subscription in Pub/Sub?",
      "Push: Pub/Sub sends messages to your endpoint. Pull: your subscriber asks for them."),
@@ -42,6 +44,34 @@ class NewOllama(BaseHTTPRequestHandler):
         pass
 
 
+class OtherServer(BaseHTTPRequestHandler):
+    """An OpenAI-compatible server that wants a key. Its wordings are numbered."""
+
+    delay = 0
+    received = []
+    payload = {}
+
+    def do_GET(self):
+        self.reply({"data": [{"id": "other-model"}]} if self.path == "/v1/models" else None)
+
+    def do_POST(self):
+        OtherServer.payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        question = self.payload["messages"][1]["content"]
+        self.received.append(question)
+        number = len(self.received)
+        time.sleep(self.delay)
+        self.reply({"choices": [{"message": {"content": f"Wording {number}: {question}"}}]})
+
+    def reply(self, body):
+        code = 401 if self.headers["Authorization"] != "Bearer secret" else 200 if body else 404
+        self.send_response(code)
+        self.end_headers()
+        self.wfile.write(json.dumps(body).encode())
+
+    def log_message(self, *args):
+        pass
+
+
 def js(code):
     box = []
     mw.reviewer.web.evalWithCallback(code, box.append)
@@ -64,6 +94,142 @@ def wait(condition, what):
 def shot(widget, name):
     yield from pause(0.4)
     widget.grab().save(f"{OUT}/{name}.png")
+
+
+def show(kind, text):
+    """Add a card and bring it on screen, with an answer that no question contains."""
+    while mw.state == "review" and mw.reviewer.card:
+        mw.reviewer._showAnswer()
+        yield from pause(0.4)
+        mw.reviewer._answerCard(4)
+        yield from pause(0.4)
+    n = mw.col.new_note(mw.col.models.by_name(kind))
+    n.fields[0], n.fields[1] = text, "the answer"
+    mw.col.add_note(n, 1)
+    mw.moveToState("review")
+    yield from wait(lambda: mw.state == "review" and mw.reviewer.card and mw.reviewer.card.nid == n.id, text)
+    yield from pause(0.6)
+    return n
+
+
+def other_server(arl):
+    """What the README promises, with a server whose replies are known."""
+    text = "document.getElementById('qa').innerText"
+    server = ThreadingHTTPServer(("127.0.0.1", 0), OtherServer)
+    Thread(target=server.serve_forever, daemon=True).start()
+    arl.setup.save(arl.ADDON, base_url=f"http://127.0.0.1:{server.server_port}/v1", model="", api_key="")
+
+    # The server and its key are typed in Advanced, which then lists its models.
+    arl.setup.open_window(arl.ADDON)
+    w = arl.setup.window
+    yield from wait(lambda: w.advanced.isVisible(), "Advanced without a model")
+    w.advanced.click()
+    adv = w.findChild(importlib.import_module("anki_review_llm.advanced").Advanced)
+    adv.api_key.setText("secret")
+    adv.api_key.editingFinished.emit()
+    yield from wait(lambda: adv.model.findText("other-model") >= 0, "models of the other server")
+    adv.model.setCurrentText("other-model")
+    adv.temperature.setValue(1.2)
+    adv.thinking.setCurrentIndex(adv.thinking.findData("high"))
+    prompt = adv.prompt.toPlainText()
+    adv.prompt.setPlainText("Something else")
+    next(b for b in adv.findChildren(QPushButton) if b.text() == "Reset Prompt").click()
+    assert adv.prompt.toPlainText() == prompt, "Reset Prompt"
+
+    # "Pick Other Cards" changes the sample, "Test" keeps it.
+    importlib.import_module("anki_review_llm.advanced").SAMPLE = 2
+    for button, changes in ((adv.others, True), (adv.test, False)):
+        samples = set()
+        for _ in range(15):
+            button.click()
+            yield from wait(lambda: adv.test.isEnabled(), "test on cards")
+            samples.add(tuple(adv.table.item(i, 0).text() for i in range(adv.table.rowCount())))
+        assert (len(samples) > 1) == changes and all(len(sample) == 2 for sample in samples), (button.text(), samples)
+    adv.accept()
+    assert (arl.config()["model"], arl.config()["api_key"]) == ("other-model", "secret"), arl.config()
+
+    n = yield from show("Basic", "Where is the <b>mitral valve</b> located?")
+    yield from wait(lambda: arl.waiting is None, "wording")
+    yield from pause(0.4)
+    assert (OtherServer.payload["temperature"], OtherServer.payload["reasoning_effort"]) == (1.2, "high"), OtherServer.payload
+    shown = yield from js(text)
+    assert shown.startswith("Wording ") and "Where is the mitral valve located?" in shown, shown
+
+    # The next review of the same card has another wording.
+    yield from wait(lambda: not arl.pending, "next wording")
+    mw.reviewer._redraw_current_card()
+    yield from pause(0.6)
+    again = yield from js(text)
+    assert again.startswith("Wording ") and again != shown, (shown, again)
+
+    # An edited card never shows a wording of its old text.
+    yield from wait(lambda: not arl.pending, "wording prepared before the edit")
+    n["Front"] = "Where is the <b>aortic valve</b> located?"
+    mw.col.update_note(n)
+    mw.reviewer.card.load()
+    mw.reviewer._redraw_current_card()
+    yield from wait(lambda: arl.waiting is None, "wording of the edited card")
+    yield from pause(0.6)
+    shown = yield from js(text)
+    assert shown.startswith("Wording ") and "aortic" in shown and "mitral" not in shown, shown
+    mw.reviewer._showAnswer()
+    yield from pause(0.6)
+    shown = yield from js(text)
+    assert "aortic" in shown and "Wording" not in shown, "the answer side must show the original: " + shown
+
+    # Short questions and statements keep their text, and aren't sent.
+    for kept in ("Capital of Peru?", "Hannibal is defeated by Rome at Zama"):
+        OtherServer.received.clear()
+        yield from show("Basic", kept)
+        assert (yield from js(text)).strip() == kept
+        assert not any(kept in question for question in OtherServer.received), OtherServer.received
+
+    # Unless statements are allowed.
+    arl.setup.save(arl.ADDON, statements=True)
+    mw.reviewer._redraw_current_card()
+    yield from wait(lambda: arl.waiting is None, "wording of a statement")
+    yield from pause(0.6)
+    assert (yield from js(text)).startswith("Wording ")
+    yield from wait(lambda: not arl.pending, "next wording of a statement")
+    arl.setup.save(arl.ADDON, statements=False)
+
+    # The hidden words of a cloze never leave the computer.
+    OtherServer.received.clear()
+    yield from show("Cloze", "The {{c1::sinoatrial node}} sets the rhythm of the heart.")
+    yield from wait(lambda: arl.waiting is None, "cloze wording")
+    assert OtherServer.received and not any("sinoatrial" in question for question in OtherServer.received)
+    yield from wait(lambda: not arl.pending, "next cloze wording")
+
+    # A model that is too slow: the original comes back, and doesn't change under your eyes.
+    question = "Which vein drains the lower half of the body?"
+    arl.setup.save(arl.ADDON, wait_s=3)
+    OtherServer.delay = 7
+    yield from show("Basic", question)
+    assert "is rewording" in (yield from js(text))
+    yield from pause(3)
+    assert (yield from js(text)).strip() == question
+    yield from wait(lambda: not arl.pending, "late wording")
+    yield from pause(0.5)
+    assert (yield from js(text)).strip() == question
+    OtherServer.delay = 0
+    mw.reviewer._redraw_current_card()
+    yield from pause(0.6)
+    assert (yield from js(text)).startswith("Wording "), "the late wording serves the next review"
+    yield from wait(lambda: not arl.pending, "last wording")
+
+    # Turned off: the original questions, at once.
+    arl.setup.save(arl.ADDON, enabled=False)
+    mw.reviewer._redraw_current_card()
+    yield from pause(0.6)
+    assert (yield from js(text)).strip() == question
+
+    # Updating the add-on keeps the settings and the wordings.
+    before = arl.config()
+    result = mw.addonManager.install(os.environ["ARL_PACKAGE"])
+    assert not hasattr(result, "errmsg"), result
+    assert arl.config() == before and before["wait_s"] == 3 and not before["enabled"]
+    kept = arl.rephrase.Cache(arl.DB_PATH).db.execute("select count(*) from rephrased").fetchone()[0]
+    assert kept, "the update lost the wordings"
 
 
 def scenario():
@@ -184,6 +350,13 @@ def scenario():
     setup.save(arl.ADDON, prompt=default)
     assert "prompt" not in mw.addonManager.addonMeta(arl.ADDON)["config"]
 
+    # The examples of the old default prompt go away, whether it was customized or not.
+    for own in ("", " Be brief."):
+        setup.save(arl.ADDON, prompt=default.replace("key words", "key words (e.g. capital, derivative)") + own)
+        setup.on_start(arl.ADDON)
+        assert arl.config()["prompt"] == default + own, arl.config()["prompt"]
+    setup.save(arl.ADDON, prompt=default)
+
     # A fresh Ollama: one click downloads a model.
     server = ThreadingHTTPServer(("127.0.0.1", 0), NewOllama)
     Thread(target=server.serve_forever, daemon=True).start()
@@ -219,22 +392,29 @@ def scenario():
     yield from pause(2)
     assert (yield from js(text)).strip() == "What does idempotent mean here?"
     assert arl.warned
+    yield from other_server(arl)
     print("E2E OK")
 
 
+def leave(code):
+    av_player.shutdown()  # or its mpv process stays behind
+    os._exit(code)
+
+
 def run():
-    gen, ready = scenario(), [None]
+    persona = os.environ.get("ARL_PERSONA")
+    gen, ready = importlib.import_module(".personas", __name__).scenario() if persona else scenario(), [None]
 
     def step():
         try:
             if ready[0] is None or ready[0]():
                 ready[0] = next(gen)
         except StopIteration:
-            os._exit(0)
+            leave(0)
         except BaseException:
             traceback.print_exc()
             mw.grab().save(f"{OUT}/failure.png")
-            os._exit(1)
+            leave(1)
 
     mw._arl_timer = t = QTimer(mw)
     t.timeout.connect(step)

@@ -14,8 +14,8 @@ from typing import Callable
 OLLAMA = "http://localhost:11434/v1"
 LM_STUDIO = "http://localhost:1234/v1"
 
-# What the LLM must give back untouched: whole <script>/<style> blocks and "Q." labels, HTML tags, MathJax, [cloze]/[bracketed] placeholders.
-TOKEN = r"<script\b.*?</script>|<style\b.*?</style>|<span class=\"qa\">[^<]*</span>|<[^>]+>|\\\(.*?\\\)|\\\[.*?\\\]|\[[^\]<]*\]"
+# What the LLM must give back untouched: code, lists, tables, furigana, whole <script>/<style> blocks and "Q." labels, HTML tags, MathJax, [cloze]/[bracketed] placeholders.
+TOKEN = r"<pre\b.*?</pre>|<code\b.*?</code>|<table\b.*</table>|<ul\b.*</ul>|<ol\b.*</ol>|<ruby\b.*?</ruby>|<script\b.*?</script>|<style\b.*?</style>|<span class=\"qa\">[^<]*</span>|<[^>]+>|\\\(.*?\\\)|\\\[.*?\\\]|\[[^\]<]*\]"
 # Neighbours travel as one placeholder: the fewer there are, the fewer a small model loses.
 PROTECTED = re.compile(rf"(?:{TOKEN})(?:\s*(?:{TOKEN}))*", re.S)
 # Layout around the question. The model never sees it.
@@ -27,6 +27,7 @@ BLANK = (
     " never with a question. Keep every fact of the sentence: they are the clues that let the reader find the missing words."
 )
 EMPHASIS = re.compile(r"</?(?:b|i|u|em|strong)\b[^>]*>")
+UNSPACED = "\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff"
 OPEN, CLOSE = "\ue0a1", "\ue0a2"  # private characters that no card contains
 
 
@@ -42,7 +43,9 @@ def marked(html: str, min_words: int = 4, statements: bool = False) -> list[str]
 
 def has_words(body: str, min_words: int = 4) -> bool:
     # With fewer (a date, a single term) there is no sentence to reword; the LLM invents a question instead.
-    return len(re.findall(r"\w+", PROTECTED.sub(" ", body))) >= min_words
+    text = PROTECTED.sub(" ", re.sub(r"<code\b.*?</code>", " code ", body, flags=re.S))
+    # Chinese, Japanese and Thai don't put spaces between words, which are about two characters long.
+    return len(re.findall(rf"[{UNSPACED}]{{1,2}}|[^\W{UNSPACED}]+", text)) >= min_words
 
 
 def asks(body: str) -> bool:
