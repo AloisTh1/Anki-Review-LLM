@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v1.4.0 (2026-12-31)
+
+### Features
+
+- Show the original question and the card's stats under a reworded question
+  ([#10](https://github.com/AloisTh1/Anki-Review-LLM/pull/10),
+  [`1bee094`](https://github.com/AloisTh1/Anki-Review-LLM/commit/1bee0949866ff71f9c7d5b8912af823eadfd2fe8))
+
+
 ## v1.3.2 (2026-12-31)
 
 ### Bug Fixes
