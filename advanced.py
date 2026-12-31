@@ -64,6 +64,10 @@ class Advanced(QDialog):
         self.statements = QCheckBox("Also reword cards that aren't written as a question")
         self.statements.setToolTip("The model can't tell what these cards ask for, and may give the answer away.")
         self.statements.setChecked(cfg["statements"])
+        self.hover_original = QCheckBox("Show the original question when I point at \"See the original\"")
+        self.hover_original.setChecked(cfg["hover_original"])
+        self.show_stats = QCheckBox("Show the card's stats under the question")
+        self.show_stats.setChecked(cfg["show_stats"])
         form = QFormLayout()
         form.addRow(self.enabled)
         for label, widget in (
@@ -73,7 +77,8 @@ class Advanced(QDialog):
             ("Skip questions under", self.min_words),
         ):
             form.addRow(label, widget)
-        form.addRow(self.statements)
+        for box in (self.statements, self.hover_original, self.show_stats):
+            form.addRow(box)
 
         self.prompt = QPlainTextEdit(cfg["prompt"])
         self.prompt.setMinimumHeight(110)
@@ -145,6 +150,8 @@ class Advanced(QDialog):
             "timeout_s": self.timeout.value(),
             "min_words": self.min_words.value(),
             "statements": self.statements.isChecked(),
+            "hover_original": self.hover_original.isChecked(),
+            "show_stats": self.show_stats.isChecked(),
             "prompt": self.prompt.toPlainText().strip() or mw.addonManager.addonConfigDefaults(self.addon)["prompt"],
         }
 

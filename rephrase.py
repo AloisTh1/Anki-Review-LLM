@@ -84,6 +84,27 @@ def unmask(masked: str, reply: str, tokens: list[str]) -> str | None:
     return re.sub(r"⟦(\d+)⟧", lambda m: tokens[int(m.group(1))], reply)
 
 
+def bar(originals: list[str], stats: str) -> str:
+    """Line under a reworded question. It stays out of the card's own HTML, which may use a field in an attribute."""
+    if not (originals or stats):
+        return ""
+    hint = '<span tabindex="0">See the original</span>' if originals else ""
+    # Scripts already ran with the question.
+    hidden = "".join(f"<div>{re.sub(r'<script.*?</script>', '', part, flags=re.S)}</div>" for part in originals)
+    return (
+        "<style>#arl-bar{margin-top:2em;font-size:14px;text-align:center}#arl-line{opacity:.7}#arl-line span{text-decoration:underline dotted;cursor:help}"
+        "#arl-original{display:none;margin-top:.5em;font-size:18px}#arl-bar:hover #arl-original,#arl-bar:focus-within #arl-original{display:block}</style>"
+        f'<div id="arl-bar"><div id="arl-line">{" · ".join(filter(None, (hint, stats)))}</div><div id="arl-original">{hidden}</div></div>'
+    )
+
+
+def stats(reviews: int, lapses: int, days: int) -> str:
+    if not reviews:
+        return "New card"
+    count = lambda n, word: f"{n} {word}{'' if n == 1 else 's'}"
+    return " · ".join([count(reviews, "review"), f"forgotten {count(lapses, 'time')}"] + ([f"interval {count(days, 'day')}"] if days > 0 else []))
+
+
 def chat(cfg: dict, system: str, user: str) -> str:
     headers = {"Content-Type": "application/json"}
     if cfg.get("api_key"):
