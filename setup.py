@@ -37,6 +37,9 @@ def in_background(task: Callable, done: Callable) -> None:
 def on_start(addon: str) -> None:
     """Open the window by itself once, after the installation."""
     cfg = mw.addonManager.getConfig(addon)
+    # Up to 1.3.0 the prompt had these examples, and models put "capital" in unrelated questions.
+    if (examples := " (e.g. capital, derivative)") in cfg["prompt"]:
+        save(addon, prompt=cfg["prompt"].replace(examples, ""))
     if cfg["enabled"] and not cfg["model"] and not cfg["setup_shown"]:
         save(addon, setup_shown=True)
         open_window(addon)

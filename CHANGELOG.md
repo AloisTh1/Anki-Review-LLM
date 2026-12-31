@@ -2,6 +2,32 @@
 
 <!-- version list -->
 
+## v1.3.1 (2026-12-31)
+
+### Bug Fixes
+
+- Keep code, tables and technical terms in reworded questions
+  ([#8](https://github.com/AloisTh1/Anki-Review-LLM/pull/8),
+  [`6fc6a2a`](https://github.com/AloisTh1/Anki-Review-LLM/commit/6fc6a2ad21bded933974e92a92cc008d7bbfdf1a))
+
+### Documentation
+
+- Add an icon ([#4](https://github.com/AloisTh1/Anki-Review-LLM/pull/4),
+  [`9ee9dac`](https://github.com/AloisTh1/Anki-Review-LLM/commit/9ee9dac2c03164761f47f95711a4f4daa3ee8f98))
+
+- Outline the logo's letters in white ([#7](https://github.com/AloisTh1/Anki-Review-LLM/pull/7),
+  [`072f6b0`](https://github.com/AloisTh1/Anki-Review-LLM/commit/072f6b032e113709fb2820647c18402fee35966d))
+
+- Use the crumbling star logo with the add-on's name
+  ([#5](https://github.com/AloisTh1/Anki-Review-LLM/pull/5),
+  [`ad5789b`](https://github.com/AloisTh1/Anki-Review-LLM/commit/ad5789bf16a24622e4fc9daaca2b7d73b3035f4f))
+
+### Testing
+
+- Cover every feature the README promises ([#6](https://github.com/AloisTh1/Anki-Review-LLM/pull/6),
+  [`b780e60`](https://github.com/AloisTh1/Anki-Review-LLM/commit/b780e60d636ee628a0db98955163cc63ec4196c2))
+
+
 ## v1.3.0 (2026-12-30)
 
 ### Features
