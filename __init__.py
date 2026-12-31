@@ -130,6 +130,9 @@ def on_card_will_show(text: str, card: Any, kind: str) -> str:
         wordings = [WAITING] + [" "] * (len(parts) - 1)
     for part, wording in zip(parts, wordings):
         text = text.replace(part, wording or part)
+    if stored and any(wordings):
+        originals = [part for part, wording in zip(parts, wordings) if wording] if cfg["hover_original"] else []
+        text += rephrase.bar(originals, rephrase.stats(card.reps, card.lapses, card.ivl) if cfg["show_stats"] else "")
     return text
 
 
