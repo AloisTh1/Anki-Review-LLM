@@ -10,8 +10,10 @@ from threading import Thread
 
 from aqt import gui_hooks, mw
 from aqt.qt import QPushButton, QTimer
+from aqt.sound import av_player
 
 OUT = os.environ["ARL_OUT"]
+TEXT_JS = "document.getElementById('qa').innerText"
 CARDS = [
     ("What is the difference between a <b>push</b> and a pull subscription in Pub/Sub?",
      "Push: Pub/Sub sends messages to your endpoint. Pull: your subscriber asks for them."),
@@ -348,6 +350,13 @@ def scenario():
     setup.save(arl.ADDON, prompt=default)
     assert "prompt" not in mw.addonManager.addonMeta(arl.ADDON)["config"]
 
+    # The examples of the old default prompt go away, whether it was customized or not.
+    for own in ("", " Be brief."):
+        setup.save(arl.ADDON, prompt=default.replace("key words", "key words (e.g. capital, derivative)") + own)
+        setup.on_start(arl.ADDON)
+        assert arl.config()["prompt"] == default + own, arl.config()["prompt"]
+    setup.save(arl.ADDON, prompt=default)
+
     # A fresh Ollama: one click downloads a model.
     server = ThreadingHTTPServer(("127.0.0.1", 0), NewOllama)
     Thread(target=server.serve_forever, daemon=True).start()
@@ -387,19 +396,25 @@ def scenario():
     print("E2E OK")
 
 
+def leave(code):
+    av_player.shutdown()  # or its mpv process stays behind
+    os._exit(code)
+
+
 def run():
-    gen, ready = scenario(), [None]
+    persona = os.environ.get("ARL_PERSONA")
+    gen, ready = importlib.import_module(".personas", __name__).scenario() if persona else scenario(), [None]
 
     def step():
         try:
             if ready[0] is None or ready[0]():
                 ready[0] = next(gen)
         except StopIteration:
-            os._exit(0)
+            leave(0)
         except BaseException:
             traceback.print_exc()
             mw.grab().save(f"{OUT}/failure.png")
-            os._exit(1)
+            leave(1)
 
     mw._arl_timer = t = QTimer(mw)
     t.timeout.connect(step)

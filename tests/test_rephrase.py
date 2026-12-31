@@ -30,6 +30,14 @@ assert rephrase.marked(rephrase.mark('Look at this map here <img src="a.png?x">'
 assert rephrase.marked(rephrase.mark('Rome wins in <span class="cloze">[...]</span> against Hannibal')) != []
 assert not rephrase.has_words('<img src="a.png"> [sound:x.mp3]')
 assert rephrase.has_words("Capitale de l'Australie ?")
+assert rephrase.has_words("日本の首都はどこですか？") and rephrase.has_words("中国的首都是哪个城市？")  # no spaces between words
+assert not rephrase.has_words("你好") and not rephrase.has_words("図書館")
+assert rephrase.has_words("What does <code>git stash</code> do?")
+
+# The model never touches code, lists, tables and furigana.
+for block in ("<code>a &lt; b &amp;&amp; c</code>", "<pre>x = 1\ny = 2</pre>", "<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>",
+              "<table><tr><td>Heparin</td></tr></table>", "<ruby>食<rt>た</rt></ruby>"):
+    assert rephrase.mask(f"What about {block} here?") == ("What about ⟦0⟧ here?", [block]), block
 
 with tempfile.TemporaryDirectory() as d:
     c = rephrase.Cache(os.path.join(d, "sub", "c.db"))
