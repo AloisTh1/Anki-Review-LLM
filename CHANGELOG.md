@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.3.2 (2026-12-31)
+
+### Bug Fixes
+
+- Ignore orders hidden in shared decks ([#9](https://github.com/AloisTh1/Anki-Review-LLM/pull/9),
+  [`eee7a8f`](https://github.com/AloisTh1/Anki-Review-LLM/commit/eee7a8f64e210c80014971d9fed4ff6f4f009bf4))
+
+
 ## v1.3.1 (2026-12-31)
 
 ### Bug Fixes
