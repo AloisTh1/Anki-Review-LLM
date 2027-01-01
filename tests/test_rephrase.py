@@ -44,13 +44,6 @@ for block in ("<code>a &lt; b &amp;&amp; c</code>", "<pre>x = 1\ny = 2</pre>", "
               "<table><tr><td>Heparin</td></tr></table>", "<ruby>食<rt>た</rt></ruby>"):
     assert rephrase.mask(f"What about {block} here?") == ("What about ⟦0⟧ here?", [block]), block
 
-assert rephrase.bar([], "") == ""
-line = rephrase.bar(["What is <b>x</b>?<script>run()</script>"], "")
-assert "<b>x</b>" in line and "run()" not in line and "See the original" in line
-assert "See the original" not in rephrase.bar([], "New card")
-assert rephrase.stats(0, 0, 0) == "New card"
-assert rephrase.stats(12, 1, 15) == "12 reviews · forgotten 1 time · interval 15 days"
-assert rephrase.stats(1, 0, 0) == "1 review · forgotten 0 times"
 
 with tempfile.TemporaryDirectory() as d:
     c = rephrase.Cache(os.path.join(d, "sub", "c.db"))
@@ -85,6 +78,27 @@ assert rephrase.ask_llm({"prompt": ""}, BLANK) is None  # the clue is gone
 rephrase.chat = lambda cfg, system, user: "To print the config, run ⟦0⟧." if "blank" in system else "?"
 assert rephrase.ask_llm({"prompt": ""}, BLANK).startswith("To print the config, run <span")
 rephrase.chat = real_chat
+
+# The model reads and writes formulas as $x$, and may move them but not change them.
+MATH = r"What is the derivative of \(x^2\) with respect to \(x\)?"
+rephrase.chat = lambda cfg, system, user: sent.append(user) or "With respect to $x$, what is the derivative of $x^2$?"
+sent.clear()
+assert rephrase.ask_llm({"prompt": ""}, MATH) == r"With respect to \(x\), what is the derivative of \(x^2\)?"
+assert sent == ["What is the derivative of $x^2$ with respect to $x$?"], sent
+rephrase.chat = lambda cfg, system, user: "With respect to $x$, what is the derivative of $x^3$?"
+assert rephrase.ask_llm({"prompt": ""}, MATH) is None  # altered formula
+rephrase.chat = lambda cfg, system, user: user.replace("push", "x").replace("pull", "push").replace("x", "pull").replace("What is", "Name")
+assert rephrase.ask_llm({"prompt": ""}, "What is a <b>push</b> or a pull here?") == "Name a pull or a push here?"  # bold on the wrong word
+moved = rephrase.emphasis_moved
+assert not moved("<b>What is the capital of France?</b>", "<b>France has which capital?</b>")
+assert not moved("Which drug is <b>not recommended</b> here?", "Here, which drug is <b>not advised</b>?")
+assert moved("Is <b>A</b> the cause of <i>B</i>?", "Is <b>B</b> the cause of <i>A</i>?")
+assert rephrase.unmask("wie stierf op de brug", "Wie stierf op de brug?", []) is None  # not a new wording
+assert "SECRET" not in rephrase.mask(r'\(x=<span class="cloze" data-cloze="SECRET">[...]</span>\) here', formulas=True)[0]
+rephrase.chat = lambda cfg, system, user: "How does $x^2$ behave, given $$x^2$$?" if "$" in user else ""
+assert rephrase.ask_llm({"prompt": ""}, r"Given \(x^2\), how does \[x^2\] behave?") == r"How does \(x^2\) behave, given \[x^2\]?"
+assert not rephrase.asks("京都の冬はとても静か。") and rephrase.asks("原因は何か。")
+assert rephrase.asks("フランスの首都はどこですか。") and not rephrase.asks("パリはフランスの首都です。")
 
 assert rephrase.pick({"a:30b": 18_600_000_000, "b:8b": 5_200_000_000, "c:1b": 900_000_000}) == "b:8b"
 real, replies = rephrase.get_json, {}

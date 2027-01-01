@@ -19,6 +19,7 @@ AHEAD = 4  # the current card, and the next ones to prepare
 WAITING = '<span style="opacity: .6">The model is rewording this question…</span>'
 pending: set[int] = set()
 waiting: Any = None  # the card on screen whose question is hidden until its wording arrives
+reworded: Any = None  # the card on screen that shows a wording
 show_original = False
 _db: rephrase.Cache | None = None
 warned = False
@@ -78,14 +79,20 @@ def prepare(card_id: int, parts: list[str]) -> None:
 
 def reveal(card: Any, original: bool) -> None:
     """Replace the waiting message, without replaying sounds or restarting the timer."""
-    global waiting, show_original
+    global waiting
     if waiting is not card:
         return
     waiting = None
+    redraw(card, original)
+
+
+def redraw(card: Any, original: bool) -> None:
+    global show_original, reworded
     r = mw.reviewer
     if mw.state != "review" or r.card is not card or r.state != "question":
         return
     show_original = original
+    reworded = None
     try:
         q = gui_hooks.card_will_show(r._mungeQA(card.question()), card, "reviewQuestion")
     finally:
@@ -112,10 +119,10 @@ def prepare_ahead() -> None:
 
 
 def on_card_will_show(text: str, card: Any, kind: str) -> str:
-    global waiting
+    global waiting, reworded
     if kind != "reviewQuestion" or show_original or not active():
         return text
-    waiting = None
+    waiting = reworded = None
     cfg = config()
     parts = questions(card, cfg)
     if not any(part in text for part in parts):
@@ -131,8 +138,7 @@ def on_card_will_show(text: str, card: Any, kind: str) -> str:
     for part, wording in zip(parts, wordings):
         text = text.replace(part, wording or part)
     if stored and any(wordings):
-        originals = [part for part, wording in zip(parts, wordings) if wording] if cfg["hover_original"] else []
-        text += rephrase.bar(originals, rephrase.stats(card.reps, card.lapses, card.ivl) if cfg["show_stats"] else "")
+        reworded = card
     return text
 
 
@@ -146,10 +152,18 @@ def on_question(card: Any) -> None:
         prepare_ahead()
 
 
+def on_context_menu(web: Any, menu: Any) -> None:
+    r = mw.reviewer
+    card = r.card
+    if web is r.web and mw.state == "review" and r.state == "question" and card and card is reworded:
+        qconnect(menu.addAction("Show Original Question").triggered, lambda: redraw(card, True))
+
+
 action = QAction("Reworded Questions…", mw)
 qconnect(action.triggered, lambda: setup.open_window(ADDON))
 mw.form.menuTools.addAction(action)
 gui_hooks.card_will_show.append(on_card_will_show)
 gui_hooks.reviewer_did_show_question.append(on_question)
+gui_hooks.webview_will_show_context_menu.append(on_context_menu)
 gui_hooks.state_did_change.append(on_state)
 gui_hooks.profile_did_open.append(lambda: setup.on_start(ADDON))
