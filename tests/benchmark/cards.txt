@@ -1,0 +1,184 @@
+# One card per line: question | answer. Blanks use Anki's {{c1::…}} syntax. The script sends the HTML that Anki shows.
+
+## Inline math
+What is the derivative of \(x^2 \sin x\) with respect to \(x\)? | \(2x \sin x + x^2 \cos x\)
+For which values of \(r\) does the series \(\sum_{n=0}^{\infty} r^n\) converge? | \(|r| < 1\)
+What does \(\det(A) = 0\) tell you about a square matrix \(A\)? | It is not invertible
+If \(X \sim \mathcal{N}(\mu, \sigma^2)\), what is the variance of \(aX + b\)? | \(a^2 \sigma^2\)
+Why is \(\sqrt{2}\) not a rational number? | Writing it as p/q in lowest terms makes both p and q even
+How many solutions does \(x^2 + 1 = 0\) have in \(\mathbb{R}\)? | None
+What is the limit of \(\frac{\sin x}{x}\) when \(x \to 0\)? | 1
+Quelle est la primitive de \(\frac{1}{x}\) sur \(]0, +\infty[\) ? | \(\ln x + C\)
+When are two vectors \(u\) and \(v\) orthogonal? | When \(u \cdot v = 0\)
+What is the rank of a \(3 \times 5\) matrix whose rows are linearly independent? | 3
+Was ist die Ableitung von \(e^{2x}\)? | \(2e^{2x}\)
+In \(y = mx + b\), what does \(b\) stand for? | The y-intercept
+What is the probability \(P(A \cup B)\) when \(A\) and \(B\) are disjoint? | \(P(A) + P(B)\)
+What condition must \(f\) meet on \([a, b]\) for the mean value theorem to apply? | Continuous on [a, b] and differentiable on (a, b)
+
+## Displayed math
+What is the name of this identity?<br>\[e^{i\pi} + 1 = 0\] | Euler's identity
+Which distribution has this density?<br>\[f(x) = \lambda e^{-\lambda x}, \quad x \ge 0\] | The exponential distribution
+What does this integral evaluate to?<br>\[\int_{-\infty}^{\infty} e^{-x^2}\,dx\] | \(\sqrt{\pi}\)
+Which physical law does this equation express?<br>\[\nabla \cdot \mathbf{B} = 0\] | Gauss's law for magnetism
+What does \(\gamma\) mean in this update rule?<br>\[Q(s,a) \leftarrow r + \gamma \max_{a'} Q(s',a')\] | The discount factor
+Comment s'appelle cette inégalité ?<br>\[|\langle u, v \rangle| \le \|u\| \, \|v\|\] | Cauchy-Schwarz
+Which term of this equation describes friction inside the fluid?<br>\[\rho \frac{D\mathbf{u}}{Dt} = -\nabla p + \mu \nabla^2 \mathbf{u}\] | \(\mu \nabla^2 \mathbf{u}\)
+How does this sum grow with \(n\)?<br>\[\sum_{k=1}^{n} k\] | Like \(n^2/2\)
+¿Qué representa \(R\) en esta ecuación?<br>\[PV = nRT\] | La constante de los gases ideales
+What is the determinant of this matrix?<br>\[\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}\] | -2
+Which theorem do you use to prove this equality?<br>\[\oint_C \mathbf{F} \cdot d\mathbf{r} = \iint_S (\nabla \times \mathbf{F}) \cdot d\mathbf{S}\] | Stokes' theorem
+What happens to this expression when \(n\) grows?<br>\[\left(1 + \frac{1}{n}\right)^n\] | It tends to e
+
+## Blanks (cloze)
+{{c1::Metoprolol}} is a beta-1 selective blocker used after a myocardial infarction. | Metoprolol
+The Treaty of Versailles was signed in {{c1::1919}}, one year after the armistice. | 1919
+The {{c1::mitochondrion}} produces most of the ATP of a eukaryotic cell. | mitochondrion
+In Kubernetes, a {{c1::Deployment}} manages a set of identical pods and replaces them one by one during an update. | Deployment
+La {{c1::Loire}} est le plus long fleuve de France. | Loire
+The sinoatrial node sits in the wall of the {{c1::right atrium}}. | right atrium
+Photosynthesis turns {{c1::carbon dioxide}} and {{c1::water}} into glucose and oxygen. | carbon dioxide, water
+Der {{c1::Dreißigjährige Krieg}} endete 1648 mit dem Westfälischen Frieden. | Dreißigjährige Krieg
+Water boils at {{c1::100 °C}} at sea level and at a lower temperature on a mountain. | 100 °C
+La fotosíntesis ocurre en los {{c1::cloroplastos}} de las células vegetales. | cloroplastos
+The opportunity cost of a choice is the value of the {{c1::best alternative that you give up}}. | best alternative that you give up
+In music, a {{c1::fermata}} tells the performer to hold a note longer than its written value. | fermata
+日本の首都は{{c1::東京}}で、人口が最も多い都市でもあります。 | 東京
+Iron deficiency causes a {{c1::microcytic}} anemia, with a low ferritin. | microcytic
+
+## Blanks with a hint or math
+The capital of Australia is {{c1::Canberra::city}}, which was built as a compromise between two rivals. | Canberra
+The eigenvalues of a {{c1::symmetric::kind of matrix}} real matrix are always real. | symmetric
+The derivative of \(\ln x\) is {{c1::\(1/x\)}} for every positive \(x\). | \(1/x\)
+The binary search of a sorted array of size \(n\) takes {{c1::\(O(\log n)\)}} comparisons. | \(O(\log n)\)
+The kinetic energy of a body of mass \(m\) and speed \(v\) is {{c1::\(\frac{1}{2}mv^2\)}}. | \(\frac{1}{2}mv^2\)
+Vitamin {{c1::K::letter}} is needed to make clotting factors II, VII, IX and X. | K
+A matrix \(Q\) is orthogonal when {{c1::\(Q^T Q = I\)}}. | \(Q^T Q = I\)
+Le théorème de {{c1::Pythagore::mathématicien grec}} relie les trois côtés d'un triangle rectangle. | Pythagore
+The pH of a solution is {{c1::\(-\log_{10}[H^+]\)}}, so it falls when the solution gets more acidic. | \(-\log_{10}[H^+]\)
+The variance of a Poisson distribution with parameter \(\lambda\) equals {{c1::\(\lambda\)}}. | \(\lambda\)
+
+## Code in a sentence
+What does <code>git stash</code> do to the changes in your working tree? | It saves them and restores a clean tree
+In Python, what does <code>[x for x in range(5) if x % 2]</code> return? | [1, 3]
+What is the difference between <code>==</code> and <code>is</code> in Python? | == compares values, is compares identity
+Which HTTP status does a server send when a resource does not exist? | 404
+In SQL, what does <code>GROUP BY</code> do before an aggregate function runs? | It puts the rows with the same values together
+Que fait la commande <code>chmod 755 script.sh</code> ? | rwx for the owner, r-x for the group and others
+Why does <code>0.1 + 0.2 == 0.3</code> return <code>False</code> in most languages? | Binary floating point can't represent these numbers exactly
+What does <code>&amp;</code> do at the end of a shell command? | It runs the command in the background
+Which method adds an item to the end of a Python <code>list</code>? | append
+Was gibt <code>len("Anki")</code> in Python zurück? | 4
+In Rust, what does the <code>?</code> operator do with an <code>Err</code>? | It returns it from the function
+What does <code>SELECT DISTINCT city FROM users</code> return? | Every city once
+
+## Code blocks
+What does this code print?<pre>x = [1, 2, 3]
+y = x
+y.append(4)
+print(len(x))</pre> | 4
+Why does this function fail on an empty list?<pre>def mean(values):
+    return sum(values) / len(values)</pre> | Division by zero
+What is the time complexity of this function?<pre><code>for (int i = 0; i &lt; n; i++)
+  for (int j = i; j &lt; n; j++)
+    count++;</code></pre> | O(n²)
+Which rows does this query return?<pre>SELECT name FROM users WHERE age &gt; 30 AND city IS NULL;</pre> | Users over 30 without a city
+Que renvoie cette fonction pour n = 5 ?<pre>def f(n):
+    return 1 if n &lt; 2 else n * f(n - 1)</pre> | 120
+How would you fix the bug in this loop?<pre>for i in range(len(a)):
+    if a[i] == 0:
+        a.pop(i)</pre> | Loop over a copy, or build a new list
+What does this command change in the last commit?<pre>git commit --amend --no-edit</pre> | It adds the staged changes and keeps the message
+In this regular expression, what does the group capture?<pre>^(\d{4})-\d{2}-\d{2}$</pre> | The year
+
+## Bold, italics and colors
+Which <b>vein</b> drains the <i>lower</i> half of the body? | Inferior vena cava
+What is the <b>main</b> function of the <b>large</b> intestine? | It absorbs water and electrolytes
+<div style="text-align: center;">What did the <span style="color: rgb(255, 0, 0);">Edict of Nantes</span> grant in 1598?</div> | Rights to the Protestants of France
+Which hormone <u>lowers</u> the level of glucose in the blood? | Insulin
+<font color="#0000ff">Who</font> painted <i>Guernica</i>, and in what year? | Picasso, in 1937
+Pourquoi le ciel est-il <b>bleu</b> <i>pendant la journée</i> ? | L'air diffuse davantage les courtes longueurs d'onde
+What is the chemical formula of <b>sulfuric acid</b>, H<sub>2</sub>SO<sub>4</sub>, when it loses <i>one</i> proton? | HSO4-
+What is the value of 10<sup>-3</sup> as a <b>fraction</b>? | 1/1000
+<p>In <em>Hamlet</em>, who kills <strong>Polonius</strong>?</p> | Hamlet
+Welche <b>zwei</b> Länder grenzen an <i>Liechtenstein</i>? | Schweiz und Österreich
+
+## Lists and multiple choice
+Which of these gases is the most abundant in the atmosphere?<ul><li>Oxygen</li><li>Nitrogen</li><li>Argon</li></ul> | Nitrogen
+Which statement about enzymes is false?<ol><li>They lower the activation energy</li><li>They are used up by the reaction</li><li>They are often proteins</li></ol> | 2
+Quel pays n'a pas de frontière avec la France ?<ul><li>Italie</li><li>Autriche</li><li>Suisse</li></ul> | Autriche
+Which data structure is best for a first-in, first-out queue?<ol type="A"><li>Stack</li><li>Deque</li><li>Hash map</li></ol> | B
+In what order do these phases of mitosis happen?<ul><li>Anaphase</li><li>Metaphase</li><li>Prophase</li><li>Telophase</li></ul> | Prophase, metaphase, anaphase, telophase
+Which of these numbers is prime?<br>A) 51<br>B) 57<br>C) 59<br>D) 63 | C
+What do these three diseases have in common?<ul><li>Measles</li><li>Mumps</li><li>Rubella</li></ul> | One vaccine (MMR) covers them
+Which option is a noble gas?<br>1. Chlorine<br>2. Neon<br>3. Nitrogen | 2
+
+## Pictures, sounds and tables
+<img src="heart.png"><br>Which valve does the arrow point at? | The mitral valve
+Which country has this flag?<br><img src="flag-12.svg" width="200"> | Japan
+[anki:play:q:0] What does this Spanish word mean in English? | Dog
+Which treaty ended the war shown on this map? <img src="map.jpg"> | The Treaty of Utrecht
+What does the table say about the price in 2020?<table><tr><th>Year</th><th>Price</th></tr><tr><td>2019</td><td>10</td></tr><tr><td>2020</td><td>12</td></tr></table> | It rose to 12
+Which row of this table breaks the first normal form?<table><tr><td>1</td><td>Ann</td></tr><tr><td>2</td><td>Bob, Carl</td></tr></table> | The second one
+Quel os est coloré en rouge sur cette radio ?<br><img src="radio.jpg"> | Le scaphoïde
+Which composer wrote the piece that you hear? [anki:play:q:0] | Debussy
+
+## Exact wording: negations, numbers and units
+Which of the blood groups does <b>not</b> have A or B antigens? | O
+What is the maximum dose of paracetamol for an adult in 24 hours? | 4 g
+Who was the <b>second</b> person to walk on the Moon? | Buzz Aldrin
+How many milliliters are there in 2.5 liters? | 2500
+Which planet is closest to the Sun, but is not the hottest one? | Mercury
+Name the only mammal that can truly fly, which is it? | The bat
+In what year, before 1900, did the first modern Olympic Games take place? | 1896
+Which two amino acids can't be phosphorylated: serine, glycine, tyrosine or valine? | Glycine and valine
+Why should you never give aspirin to a child with a viral infection? | Risk of Reye's syndrome
+Quel est le plus petit nombre premier supérieur à 20 ? | 23
+At what age, at the earliest, can someone become president of the United States? | 35
+How long after exposure can rabies vaccine still be given, if there are no symptoms yet? | Any time before symptoms
+What is the minimum number of colors that is enough for every flat map? | 4
+Which metal is liquid at 25 °C and 1 atm? | Mercury
+
+## Long questions
+A 54-year-old man has had crushing chest pain for two hours. His blood pressure is 90/60 mmHg, his lungs are clear and his jugular veins are distended. The ECG shows ST elevation in leads II, III and aVF. Which drug should you avoid? | Nitrates
+A train leaves city A at 9:00 and travels at 80 km/h. A second train leaves city B, 300 km away, at 10:00 and travels towards the first one at 140 km/h. At what time do they meet? | 11:00
+You have a web service behind a load balancer. Latency rises every day at noon, the CPU stays at 20%, and the database shows many connections waiting. What is the most likely cause? | The connection pool is too small
+In 1804, Haiti became independent after a war against France that lasted thirteen years and ended the slavery of half a million people. Who led the army at the time of the declaration of independence? | Jean-Jacques Dessalines
+Une entreprise vend 1 000 unités à 20 € avec un coût variable de 12 € par unité et des coûts fixes de 5 000 €. Quel est son résultat ? | 3 000 €
+A patient takes warfarin and starts an antibiotic for a urinary infection. Five days later her gums bleed and her INR is 7. Which interaction explains this, and what do you do first? | Inhibited metabolism of warfarin; stop it and give vitamin K
+Two players each choose to cooperate or to defect. If both cooperate they get 3 points each, if both defect they get 1 each, and if only one defects that player gets 5 and the other 0. What is the Nash equilibrium? | Both defect
+You toss a fair coin until you get two heads in a row. What is the expected number of tosses? | 6
+
+## Two questions in one card
+Who wrote <i>The Trial</i>, and in which language? | Kafka, in German
+What is a mutex? When would you use a semaphore instead? | A lock for one thread; a semaphore lets several in
+Où se trouve le foie ? Quel est son rôle principal ? | Right upper abdomen; metabolism and detoxification
+When did the Berlin Wall fall, and why that night? | 9 November 1989, after Schabowski's announcement
+What causes tides? Why are there two each day? | Gravity of the Moon and Sun; a bulge on both sides of Earth
+Which enzyme unwinds DNA, and which one joins the fragments? | Helicase, ligase
+¿Quién pintó Las Meninas y en qué museo está? | Velázquez, en el Prado
+What is inflation? How does a central bank fight it? | A general rise in prices; it raises interest rates
+
+## Symbols, entities and special text
+What does &lt;br&gt; do in an HTML page? | A line break
+Which company did Steve Jobs start after he left Apple&nbsp;in&nbsp;1985? | NeXT
+What is the meaning of the symbol ∃ in logic? | There exists
+How do you read "A ⊂ B" aloud? | A is a subset of B
+Which country uses the emoji flag 🇨🇭? | Switzerland
+In chess notation, what does "O-O" mean? | Castling on the king's side
+What does "RSVP" stand for? | Répondez s'il vous plaît
+What does the French saying "Après moi, le déluge" mean? | I don't care what happens after I'm gone
+In a URL, what does "%20" stand for? | A space
+Which word completes the quote "I think, therefore I ___"? | am
+What is the past tense of the verb "to lie" (to be in a flat position)? | lay
+How do you say "thank you" in Japanese? | ありがとう
+
+## Readings (furigana) and mixed scripts
+<ruby>食<rt>た</rt></ruby>べるの<ruby>丁寧<rt>ていねい</rt></ruby>な<ruby>形<rt>かたち</rt></ruby>は<ruby>何<rt>なん</rt></ruby>ですか？ | 食べます
+What does the kanji 水 mean, and how do you read it alone? | Water, みず
+What is the difference between は and が in a Japanese sentence? | は marks the topic, が the subject
+Which Arabic letter is this: ش ? | Shin
+How do you pronounce the Russian letter ж in English terms? | Like the s in "pleasure"
+In Greek, what does the prefix «φιλο-» mean in a word like «φιλοσοφία»? | Love of
+「猫」は<ruby>英語<rt>えいご</rt></ruby>で<ruby>何<rt>なん</rt></ruby>と<ruby>言<rt>い</rt></ruby>いますか？ | Cat
+What tone does the Chinese word 妈 (mā) have? | The first tone

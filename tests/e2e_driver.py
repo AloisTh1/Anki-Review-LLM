@@ -9,11 +9,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
 from aqt import gui_hooks, mw
-from aqt.qt import QEvent, QMouseEvent, QPointF, QPushButton, Qt, QTimer
+from aqt.qt import QMenu, QPushButton, QTimer
 from aqt.sound import av_player
 
 OUT = os.environ["ARL_OUT"]
-TEXT_JS = "document.getElementById('qa').innerText.replace(document.getElementById('arl-bar')?.innerText ?? '', '')"  # without the add-on's own line
+TEXT_JS = "document.getElementById('qa').innerText"
 CARDS = [
     ("What is the difference between a <b>push</b> and a pull subscription in Pub/Sub?",
      "Push: Pub/Sub sends messages to your endpoint. Pull: your subscriber asks for them."),
@@ -162,27 +162,21 @@ def other_server(arl):
     again = yield from js(text)
     assert again.startswith("Wording ") and again != shown, (shown, again)
 
-    # The line under the question: the original on hover, and the stats. Each one can be turned off.
-    line = "document.getElementById('arl-bar')?.innerText ?? ''"
-    assert (yield from js(line)) == "See the original · New card"
-    yield from js("document.querySelector('#arl-bar span').focus(); 1")  # the keyboard opens it too
-    shown = yield from js(line)
+    # Right-click: the original question, without adding anything to the card.
+    def entries(web):
+        menu = QMenu()
+        gui_hooks.webview_will_show_context_menu(web, menu)
+        return menu, [a for a in menu.actions() if a.text() == "Show Original Question"]
+
+    assert (yield from js("document.getElementById('arl-bar') === null"))
+    assert not entries(mw.toolbar.web)[1], "only in the review"
+    menu, found = entries(mw.reviewer.web)
+    found[0].trigger()
+    yield from pause(0.6)
+    shown = yield from js(text)
     assert "Where is the mitral valve located?" in shown and "Wording" not in shown, shown
-    yield from js("document.activeElement.blur(); 1")
-    hovered = QPointF(*json.loads((yield from js("(r => JSON.stringify([r.x + 5, r.y + 5]))(document.querySelector('#arl-line span').getBoundingClientRect())"))))
-    target = mw.reviewer.web.focusProxy()
-    mw.app.sendEvent(target, QMouseEvent(QEvent.Type.MouseMove, hovered, target.mapToGlobal(hovered), Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
-    yield from pause(0.5)
-    assert "Where is the mitral valve located?" in (yield from js(line)), "hover"
+    assert not entries(mw.reviewer.web)[1], "the original is already there"
     yield from shot(mw, "original")
-    for changes, expected in (({"hover_original": False}, "New card"), ({"show_stats": False}, ""), ({"hover_original": True}, "See the original")):
-        yield from wait(lambda: not arl.pending, "wording for the line")
-        arl.setup.save(arl.ADDON, **changes)
-        mw.reviewer._redraw_current_card()
-        yield from pause(0.6)
-        found = yield from js(line)
-        assert found.split("\n")[0] == expected, (changes, found)
-    arl.setup.save(arl.ADDON, show_stats=True)
 
     # An edited card never shows a wording of its old text.
     yield from wait(lambda: not arl.pending, "wording prepared before the edit")
@@ -372,11 +366,12 @@ def scenario():
     setup.save(arl.ADDON, prompt=default)
     assert "prompt" not in mw.addonManager.addonMeta(arl.ADDON)["config"]
 
-    # The examples of the old default prompt go away, whether it was customized or not.
-    for own in ("", " Be brief."):
-        setup.save(arl.ADDON, prompt=default.replace("key words", "key words (e.g. capital, derivative)") + own)
+    # The default prompt of 1.5.0 and its older examples give way to the new one. A customized prompt stays.
+    old = "Reword the flashcard question you receive: change the sentence structure and the everyday words, so it asks for exactly the same thing and has exactly the same correct answer. Keep the same language. Keep names, technical terms and key words unchanged. Do not answer it and do not add hints or information. Reply with the reworded question only."
+    for saved, kept in ((old, default), (old.replace("key words", "key words (e.g. capital, derivative)"), default), (old + " Be brief.", old + " Be brief.")):
+        setup.save(arl.ADDON, prompt=saved)
         setup.on_start(arl.ADDON)
-        assert arl.config()["prompt"] == default + own, arl.config()["prompt"]
+        assert arl.config()["prompt"] == kept, arl.config()["prompt"]
     setup.save(arl.ADDON, prompt=default)
 
     # A fresh Ollama: one click downloads a model.

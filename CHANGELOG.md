@@ -2,6 +2,39 @@
 
 <!-- version list -->
 
+## v1.6.0 (2027-01-01)
+
+### Bug Fixes
+
+- Keep bold on fully bold questions, refuse wordings that only change punctuation, move old prompts
+  to the new default ([#11](https://github.com/AloisTh1/Anki-Review-LLM/pull/11),
+  [`d97b9df`](https://github.com/AloisTh1/Anki-Review-LLM/commit/d97b9df92206f22f20d358e0169ffc4154794e86))
+
+### Documentation
+
+- Benchmark of the final code, new screenshots
+  ([#11](https://github.com/AloisTh1/Anki-Review-LLM/pull/11),
+  [`d97b9df`](https://github.com/AloisTh1/Anki-Review-LLM/commit/d97b9df92206f22f20d358e0169ffc4154794e86))
+
+- Benchmark results, and keep bold on the right words
+  ([#11](https://github.com/AloisTh1/Anki-Review-LLM/pull/11),
+  [`d97b9df`](https://github.com/AloisTh1/Anki-Review-LLM/commit/d97b9df92206f22f20d358e0169ffc4154794e86))
+
+### Features
+
+- Fewer changed meanings, formulas the model can read, and a benchmark
+  ([#11](https://github.com/AloisTh1/Anki-Review-LLM/pull/11),
+  [`d97b9df`](https://github.com/AloisTh1/Anki-Review-LLM/commit/d97b9df92206f22f20d358e0169ffc4154794e86))
+
+- Show the original from the right-click menu, and keep the meaning more often
+  ([#11](https://github.com/AloisTh1/Anki-Review-LLM/pull/11),
+  [`d97b9df`](https://github.com/AloisTh1/Anki-Review-LLM/commit/d97b9df92206f22f20d358e0169ffc4154794e86))
+
+- Show the original question from the right-click menu
+  ([#11](https://github.com/AloisTh1/Anki-Review-LLM/pull/11),
+  [`d97b9df`](https://github.com/AloisTh1/Anki-Review-LLM/commit/d97b9df92206f22f20d358e0169ffc4154794e86))
+
+
 ## v1.5.0 (2027-01-01)
 
 ### Documentation

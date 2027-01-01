@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from typing import Any, Callable
 
@@ -38,8 +39,11 @@ def on_start(addon: str) -> None:
     """Open the window by itself once, after the installation."""
     cfg = mw.addonManager.getConfig(addon)
     # Up to 1.3.0 the prompt had these examples, and models put "capital" in unrelated questions.
-    if (examples := " (e.g. capital, derivative)") in cfg["prompt"]:
-        save(addon, prompt=cfg["prompt"].replace(examples, ""))
+    prompt = cfg["prompt"].replace(" (e.g. capital, derivative)", "")
+    if hashlib.sha1(prompt.encode()).hexdigest() == "e6beffa4a68f7be1cf71ae50ef6cbba8efe22039":  # the default up to 1.5.0
+        prompt = mw.addonManager.addonConfigDefaults(addon)["prompt"]
+    if prompt != cfg["prompt"]:
+        save(addon, prompt=prompt)
     if cfg["enabled"] and not cfg["model"] and not cfg["setup_shown"]:
         save(addon, setup_shown=True)
         open_window(addon)
