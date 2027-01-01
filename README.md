@@ -47,6 +47,8 @@ Your settings stay when you update the add-on.
 
 How often the new wording asks exactly the same thing, in percent, as judged by another model (Claude). The rest changed the meaning, or kept your original question because the reply was unusable. The [benchmark](tests/benchmark/README.md) has both figures, more models and the method.
 
+![Bars for five models: right, original kept and wrong, in 26 languages and 14 kinds of cards](docs/benchmark-models.svg)
+
 | Model | Download | 26 languages | 14 kinds of cards | Seconds per card |
 |---|--:|--:|--:|--:|
 | `qwen3:8b` (recommended) | 5.2 GB | 81 | 91 | 0.2 to 0.3 |
