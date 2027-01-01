@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from pathlib import Path
 from typing import Any, Callable
 
 from aqt import mw
@@ -14,6 +15,7 @@ from aqt.qt import (
 from aqt.utils import openLink, tooltip
 
 from . import rephrase
+from .news import show_news
 
 EXAMPLE = "Why does the sky look blue during the day?"
 DOWNLOADS = [
@@ -130,9 +132,14 @@ class Setup(QDialog):
         self.advanced = QPushButton("Advanced…")
         self.advanced.setAutoDefault(False)
         qconnect(self.advanced.clicked, self.open_advanced)
+        whats_new = QPushButton("What's New")
+        whats_new.setAutoDefault(False)
+        changelog = Path(__file__).with_name("CHANGELOG.md")
+        qconnect(whats_new.clicked, lambda: show_news(self, "AnkiReword", changelog.read_text(encoding="utf-8")))
         buttons = QHBoxLayout()
         buttons.addWidget(self.cards)
         buttons.addWidget(self.advanced)
+        buttons.addWidget(whats_new)
         buttons.addStretch()
         buttons.addWidget(self.second)
         buttons.addWidget(self.main)

@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
 from aqt import gui_hooks, mw
-from aqt.qt import QMenu, QPushButton, QTimer
+from aqt.qt import QDialog, QMenu, QPushButton, QTextBrowser, QTimer
 from aqt.sound import av_player
 
 OUT = os.environ["ARL_OUT"]
@@ -171,11 +171,13 @@ def other_server(arl):
     assert (yield from js("document.getElementById('arl-bar') === null"))
     assert not entries(mw.toolbar.web)[1], "only in the review"
     menu, found = entries(mw.reviewer.web)
+    assert found[0].isEnabled()
     found[0].trigger()
     yield from pause(0.6)
     shown = yield from js(text)
     assert "Where is the mitral valve located?" in shown and "Wording" not in shown, shown
-    assert not entries(mw.reviewer.web)[1], "the original is already there"
+    menu, found = entries(mw.reviewer.web)
+    assert not found[0].isEnabled(), "the original is already there"
     yield from shot(mw, "original")
 
     # An edited card never shows a wording of its old text.
@@ -198,6 +200,8 @@ def other_server(arl):
         OtherServer.received.clear()
         yield from show("Basic", kept)
         assert (yield from js(text)).strip() == kept
+        menu, found = entries(mw.reviewer.web)
+        assert not found[0].isEnabled(), "nothing to show for " + kept
         assert not any(kept in question for question in OtherServer.received), OtherServer.received
 
     # Unless statements are allowed.
@@ -264,6 +268,12 @@ def scenario():
     w = setup.window
     assert w and w.isVisible(), "no window at first start"
     yield from wait(lambda: w.main.text() == "Use This Model" and w.choice.count(), "models listed")
+    next(b for b in w.findChildren(QPushButton) if b.text() == "What's New").click()
+    yield from pause(0.3)
+    news = next(d for d in w.findChildren(QDialog) if d.isVisible())
+    assert "Rename the add-on to AnkiReword" in news.findChild(QTextBrowser).toPlainText()
+    yield from shot(news, "news")
+    news.close()
     w.choice.setCurrentText(os.environ["ARL_MODEL"])
     assert w.choice.currentText() == os.environ["ARL_MODEL"]
     yield from shot(w, "ready")
