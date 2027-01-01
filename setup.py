@@ -14,7 +14,7 @@ from typing import Any, Callable
 
 from aqt import mw
 from aqt.qt import (
-    QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QProgressBar, QPushButton, Qt, QTimer, QTreeWidget,
+    QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLayout, QProgressBar, QPushButton, Qt, QTimer, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, qconnect,
 )
 from aqt.utils import openLink, tooltip
@@ -192,6 +192,7 @@ class Setup(QDialog):
         buttons.addWidget(self.second)
         buttons.addWidget(self.main)
         layout = QVBoxLayout(self)
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)  # the window follows the length of each page
         for w in (self.heading, self.text, self.choice, self.bar):
             layout.addWidget(w)
         layout.addLayout(buttons)
@@ -207,6 +208,7 @@ class Setup(QDialog):
 
     def say(self, text: str) -> None:
         self.text.setText(text)
+        self.text.setMinimumHeight(0)  # or the last page's height counts as a minimum
         self.text.setFixedHeight(self.text.heightForWidth(TEXT_WIDTH))  # or Qt cuts wrapped lines
         self.adjustSize()
 
@@ -228,6 +230,7 @@ class Setup(QDialog):
             if spec:
                 button.setText(spec[0])
                 button.action = spec[1]
+        self.main.setFocus()
         self.say(text)
 
     def run(self, task: Callable, done: Callable) -> None:

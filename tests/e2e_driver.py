@@ -414,6 +414,7 @@ def scenario():
     w.main.click()
     yield from wait(lambda: w.main.text() == "Download Ollama", "install page")
     yield from shot(w, "install")
+    assert w.height() < 260, "the window must shrink after the welcome page"
     setup.save(arl.ADDON, base_url=real)
     yield from wait(lambda: w.main.text() == "Use This Model", "the window notices Ollama by itself")
     w.close()
