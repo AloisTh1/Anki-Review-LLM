@@ -283,6 +283,11 @@ class Setup(QDialog):
         self.timer.stop()
         super().done(result)
 
+    def resizeEvent(self, event: Any) -> None:
+        super().resizeEvent(event)
+        if event.size().height() < self.minimumHeight():  # Wayland can apply the last page's height late
+            QTimer.singleShot(0, self.adjustSize)
+
     def say(self, text: str) -> None:
         self.text.setText(text)
         self.text.setMinimumHeight(0)  # or the last page's height counts as a minimum
@@ -318,7 +323,10 @@ class Setup(QDialog):
 
     def look(self) -> None:
         self.waiting = False
-        self.page("One moment", "Looking for an AI model on this computer…")
+        if self.isVisible():
+            self.main.setEnabled(False)  # the page stays until the next one is ready
+        else:
+            self.page("One moment", "Looking for an AI model on this computer…")
         self.check()
 
     def check(self) -> None:

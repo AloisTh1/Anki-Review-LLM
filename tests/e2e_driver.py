@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Thread
 
 from aqt import gui_hooks, mw
-from aqt.qt import QDialog, QMenu, QPushButton, QTextBrowser, QTimer
+from aqt.qt import QDialog, QMenu, QPushButton, QSize, QTextBrowser, QTimer
 from aqt.sound import av_player
 
 OUT = os.environ["ARL_OUT"]
@@ -303,6 +303,10 @@ def scenario():
     news.close()
     w.choice.setCurrentText(os.environ["ARL_MODEL"])
     assert w.choice.currentText() == os.environ["ARL_MODEL"]
+    handle = w.windowHandle()  # Wayland can apply the last page's height late
+    handle.setMinimumSize(QSize(0, 0))
+    handle.resize(w.width(), 197)
+    yield from wait(lambda: w.height() == w.sizeHint().height(), "the height of this page")
     yield from shot(w, "ready")
     w.second.click()
     yield from wait(lambda: w.example.isVisible() or "unusable" in w.text.text(), "example")
