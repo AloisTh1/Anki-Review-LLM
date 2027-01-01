@@ -11,7 +11,7 @@ from aqt.qt import QAction, QTimer, qconnect
 from aqt.theme import theme_manager
 from aqt.utils import tooltip
 
-from . import rephrase, setup
+from . import rephrase, setup, update
 
 ADDON = mw.addonManager.addonFromModule(__name__)
 DB_PATH = os.path.join(os.path.dirname(__file__), "user_files", "cache.db")
@@ -189,3 +189,4 @@ gui_hooks.reviewer_did_show_question.append(on_question)
 gui_hooks.webview_will_show_context_menu.append(on_context_menu)
 gui_hooks.state_did_change.append(on_state)
 gui_hooks.profile_did_open.append(lambda: setup.on_start(ADDON))
+gui_hooks.profile_did_open.append(lambda: update.check("AnkiReword", ADDON, "AnkiReword"))

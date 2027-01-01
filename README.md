@@ -47,7 +47,7 @@ Basic and cloze cards are both reworded. To leave some out, open Tools > Reworde
 
 ![The advanced settings, with a test on a few cards](docs/advanced.png)
 
-Your settings stay when you update the add-on.
+When a new version is out, Anki offers it at startup: click **Update**, then restart Anki. Your settings stay.
 
 ## How well it works
 
@@ -87,7 +87,7 @@ Times are for a card under 50 characters and one over 100, on an RTX 3080 (GPU),
 
 ## Privacy
 
-The model runs on your computer, and your cards stay there. Wordings are stored in the add-on's `user_files/cache.db`.
+The model runs on your computer, and your cards stay there. Wordings are stored in the add-on's `user_files/cache.db`. At startup, the add-on asks GitHub for the number of the latest version.
 
 ## How it works
 

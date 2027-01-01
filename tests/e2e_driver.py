@@ -1,5 +1,6 @@
 """Drives a real, throwaway Anki. Started by tests/e2e.sh, never installed."""
 
+import hashlib
 import importlib
 import json
 import os
@@ -10,10 +11,12 @@ from pathlib import Path
 from threading import Thread
 
 from aqt import gui_hooks, mw
-from aqt.qt import QDialog, QMenu, QPushButton, QSize, QTextBrowser, QTimer
+from aqt.qt import QDialog, QMenu, QMessageBox, QPushButton, QSize, QTextBrowser, QTimer
 from aqt.sound import av_player
 
 OUT = os.environ["ARL_OUT"]
+start_check = importlib.import_module("anki_review_llm").update.check
+importlib.import_module("anki_review_llm").update.check = lambda *_: None  # no question at startup
 TEXT_JS = "document.getElementById('qa').innerText"
 CARDS = [
     ("What is the difference between a <b>push</b> and a pull subscription in Pub/Sub?",
@@ -111,6 +114,32 @@ def show(kind, text):
     yield from wait(lambda: mw.state == "review" and mw.reviewer.card and mw.reviewer.card.nid == n.id, text)
     yield from pause(0.6)
     return n
+
+
+def updates(arl):
+    """GitHub has a newer version: one click installs it, unless the file was changed."""
+    update = arl.update
+    package = Path(os.environ["ARL_PACKAGE"]).read_bytes()
+    release = {"tag_name": "v99.0.0", "assets": [{"name": "a.ankiaddon", "browser_download_url": "file", "digest": "sha256:0"}]}
+    update.get = lambda url: package if url == "file" else json.dumps(release).encode()
+    warnings = []
+    update.showWarning = warnings.append
+    marker = Path(mw.addonManager.addonsFolder(arl.ADDON)) / "old.txt"
+    marker.write_text("")
+    box = lambda: next((w for w in mw.app.topLevelWidgets() if isinstance(w, QMessageBox) and w.isVisible()), None)
+    for digest in ("0", hashlib.sha256(package).hexdigest()):
+        release["assets"][0]["digest"] = "sha256:" + digest
+        start_check("AnkiReword", arl.ADDON, "AnkiReword")
+        yield from wait(box, "the update")
+        assert "99.0.0 is available" in box().text(), box().text()
+        yield from shot(box(), "update")
+        box().buttons()[0].click()
+        yield from wait(lambda: warnings if digest == "0" else not marker.exists(), "the installation")
+        assert len(warnings) == 1 and marker.exists() == (digest == "0"), warnings
+    release["tag_name"] = "v1.0.0"
+    start_check("AnkiReword", arl.ADDON, "AnkiReword")
+    yield from pause(1)
+    assert not box(), "an older version was offered"
 
 
 def other_server(arl):
@@ -271,8 +300,7 @@ def other_server(arl):
 
     # Updating the add-on keeps the settings and the wordings.
     before = arl.config()
-    result = mw.addonManager.install(os.environ["ARL_PACKAGE"])
-    assert not hasattr(result, "errmsg"), result
+    yield from updates(arl)
     assert arl.config() == before and before["wait_s"] == 3 and not before["enabled"]
     kept = arl.cache().run("select count(*) from rephrased")[0]
     assert kept, "the update lost the wordings"

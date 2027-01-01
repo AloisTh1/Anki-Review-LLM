@@ -103,6 +103,14 @@ jobs:
           screencapture -x shots/mac-screen.png || true
           tail -n 40 ~/.ollama/logs/*.log || true
 
+      - name: Show why Ollama didn't open on Windows
+        if: runner.os == 'Windows' && failure()
+        shell: pwsh
+        run: |
+          Get-Process *ollama* | Format-Table Id, Path
+          Get-ChildItem $env:LOCALAPPDATA\Ollama, $env:LOCALAPPDATA\Programs\Ollama -ErrorAction SilentlyContinue | Format-Table Name, Length
+          Get-Content $env:LOCALAPPDATA\Ollama\*.log -Tail 40 -ErrorAction SilentlyContinue
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
