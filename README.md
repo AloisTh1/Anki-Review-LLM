@@ -1,4 +1,4 @@
-<img src="docs/logo.svg" alt="AnkiReword" width="420">
+<p align="center"><img src="docs/logo.svg" alt="AnkiReword" width="420"></p>
 
 # AnkiReword
 
