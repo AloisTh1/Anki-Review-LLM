@@ -1,6 +1,5 @@
 """With Ollama installed but closed: does the setup find it, open it, and see it running?"""
 import importlib
-import subprocess
 import sys
 import time
 import types
@@ -20,7 +19,7 @@ assert command, "Ollama is installed, but the setup doesn't find it"
 if setup.rephrase.detect()[0]:
     print("Ollama already runs")
 else:
-    subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    setup.start_ollama()
 end = time.time() + 90
 while not setup.rephrase.detect()[0]:
     assert time.time() < end, "Ollama didn't start"

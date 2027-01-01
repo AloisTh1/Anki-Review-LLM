@@ -50,7 +50,7 @@ INSTALL = {
     "win32": "1. Click Download Ollama. Your browser opens: download the file for Windows (about 2 GB).\n"
              "2. Open that file, then click Install.",
     "darwin": "1. Click Download Ollama. Your browser opens: download the file for macOS.\n"
-              "2. Open that file, drag Ollama into Applications, then open it there.",
+              "2. Open that file, drag Ollama into Applications, then open it there. Ollama may ask for your Mac's password.",
 }
 INSTALL_LINUX = "1. Click Download Ollama. Your browser opens a page with a command.\n2. Copy that command into a terminal and run it."
 TEXT_WIDTH = 560
@@ -143,9 +143,18 @@ def ollama_command() -> list[str] | None:
         app = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama app.exe"
         return [str(app)] if app.exists() else None
     if sys.platform == "darwin":
-        return ["open", "-a", "Ollama"] if Path("/Applications/Ollama.app").exists() else None
+        # By path: macOS takes a while to know a new app by its name.
+        return ["open", "/Applications/Ollama.app"] if Path("/Applications/Ollama.app").exists() else None
     found = shutil.which("ollama")
     return [found, "serve"] if found else None
+
+
+def start_ollama() -> None:
+    command, env = ollama_command(), dict(os.environ)
+    if sys.platform == "win32":
+        # The app looks for its server in PATH, where it's missing if Anki was open before the install.
+        env["PATH"] = str(Path(command[0]).parent) + os.pathsep + env.get("PATH", "")
+    subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 class Cards(QDialog):
@@ -441,7 +450,7 @@ class Setup(QDialog):
         self.main.setEnabled(False)
         self.say("Opening Ollama. This window continues by itself…")
         try:
-            subprocess.Popen(ollama_command(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            start_ollama()
         except OSError as e:
             self.main.setEnabled(True)
             self.say(f"Ollama didn't open: {e}\n\nOpen it yourself. This window continues by itself.")

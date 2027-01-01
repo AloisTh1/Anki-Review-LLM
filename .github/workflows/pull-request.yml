@@ -87,6 +87,8 @@ jobs:
           brew install --cask ollama-app
           # Nobody is there to answer "downloaded from the Internet, open it?"
           xattr -dr com.apple.quarantine /Applications/Ollama.app
+          # The first launch asks for a password, and nobody is there either. The next ones don't.
+          open /Applications/Ollama.app; sleep 15; pkill -f Ollama.app || true; sleep 3
 
       - name: Open Ollama from the setup
         if: runner.os != 'Linux' && !cancelled()
