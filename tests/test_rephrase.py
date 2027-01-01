@@ -79,6 +79,16 @@ rephrase.chat = lambda cfg, system, user: "To print the config, run ⟦0⟧." if
 assert rephrase.ask_llm({"prompt": ""}, BLANK).startswith("To print the config, run <span")
 rephrase.chat = real_chat
 
+# The model reads and writes formulas as $x$, and may move them but not change them.
+MATH = r"What is the derivative of \(x^2\) with respect to \(x\)?"
+rephrase.chat = lambda cfg, system, user: sent.append(user) or "With respect to $x$, what is the derivative of $x^2$?"
+sent.clear()
+assert rephrase.ask_llm({"prompt": ""}, MATH) == r"With respect to \(x\), what is the derivative of \(x^2\)?"
+assert sent == ["What is the derivative of $x^2$ with respect to $x$?"], sent
+rephrase.chat = lambda cfg, system, user: "With respect to $x$, what is the derivative of $x^3$?"
+assert rephrase.ask_llm({"prompt": ""}, MATH) is None  # altered formula
+assert rephrase.asks("フランスの首都はどこですか。") and not rephrase.asks("パリはフランスの首都です。")
+
 assert rephrase.pick({"a:30b": 18_600_000_000, "b:8b": 5_200_000_000, "c:1b": 900_000_000}) == "b:8b"
 real, replies = rephrase.get_json, {}
 
