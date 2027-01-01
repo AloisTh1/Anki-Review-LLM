@@ -1,10 +1,12 @@
-<img src="docs/logo.svg" alt="Anki-Review-LLM" width="420">
+<img src="docs/logo.svg" alt="AnkiReword" width="420">
 
-# Anki-Review-LLM
+# AnkiReword
 
 If you always see the same sentence, you end up recognizing the sentence. This Anki add-on rewords your questions with an LLM, so each review asks the same thing in different words.
 
 You review as usual. The answer side shows your original question, and your notes are never modified.
+
+AnkiReword used to be called Anki-Review-LLM. Install it over the old one: your settings stay.
 
 To see the original question before the answer, right-click the question and choose **Show Original Question**.
 
@@ -14,7 +16,7 @@ To see the original question before the answer, right-click the question and cho
 
 ## Install
 
-1. Download the `.ankiaddon` file from the [latest release](https://github.com/AloisTh1/Anki-Review-LLM/releases/latest).
+1. Download the `.ankiaddon` file from the [latest release](https://github.com/AloisTh1/AnkiReword/releases/latest).
 2. In Anki, open Tools > Add-ons > Install from file, and pick it.
 3. Restart Anki. A window opens and guides you:
    - If you don't have [Ollama](https://ollama.com), it links to the download. Ollama is free and runs the model on your computer.
