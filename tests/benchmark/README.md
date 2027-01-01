@@ -8,6 +8,8 @@ How often does a model reword a question without changing what it asks? Each cel
 
 ![Bars for five models: right, original kept and wrong, in 26 languages and 14 kinds of cards](../../docs/benchmark-models.svg)
 
+The wordings behind these percentages were made on the GPU.
+
 ## By kind of card
 
 ![Right wordings by kind of card and model](../../docs/benchmark-kinds.svg)
@@ -70,15 +72,19 @@ The same 20 questions in every language, so one question is worth 5 points. Betw
 
 ## Seconds per card
 
-| Model | Under 50 characters | 50 to 99 | 100 or more |
-|---|--:|--:|--:|
-| `qwen3:8b` | 0.2 s (max 0.6) | 0.2 s (max 0.9) | 0.3 s (max 0.7) |
-| `gemma4:e4b` | 0.2 s (max 0.2) | 0.2 s (max 0.4) | 0.3 s (max 0.5) |
-| `qwen3.5:4b` | 0.2 s (max 0.9) | 0.3 s (max 0.6) | 0.5 s (max 1.6) |
-| `qwen3.5:9b` | 0.3 s (max 0.7) | 0.3 s (max 0.8) | 0.5 s (max 0.8) |
-| `gemma3:12b` | 0.9 s (max 1.3) | 1.1 s (max 2.2) | 2.0 s (max 3.8) |
+| Model | Runs on | Under 50 characters | 50 to 99 | 100 or more |
+|---|---|--:|--:|--:|
+| `qwen3:8b` | GPU | 0.2 s (max 0.6) | 0.2 s (max 0.9) | 0.3 s (max 0.7) |
+| `gemma4:e4b` | GPU | 0.2 s (max 0.2) | 0.2 s (max 0.4) | 0.3 s (max 0.5) |
+| `qwen3.5:4b` | GPU | 0.2 s (max 0.9) | 0.3 s (max 0.6) | 0.5 s (max 1.6) |
+| `qwen3.5:9b` | GPU | 0.3 s (max 0.7) | 0.3 s (max 0.8) | 0.5 s (max 0.8) |
+| `gemma3:12b` | GPU | 0.9 s (max 1.3) | 1.1 s (max 2.2) | 2.0 s (max 3.8) |
+| `qwen3:1.7b` | CPU | 1.0 s (max 1.8) | 1.4 s (max 2.9) | 1.4 s (max 2.8) |
+| `qwen3.5:2b` | CPU | 1.9 s (max 4.6) | 4.0 s (max 8.1) | 4.0 s (max 6.1) |
+| `gemma3:4b` | CPU | 2.5 s (max 6.2) | 3.0 s (max 10.7) | 4.4 s (max 12.8) |
+| `qwen3.5:4b` | CPU | 3.3 s (max 8.9) | 3.6 s (max 11.8) | 5.7 s (max 10.9) |
 
-Median and slowest card, one at a time, on an RTX 3080 (10 GB) with the model already loaded. `gemma3:12b` doesn't fit entirely in 10 GB next to the other programs of that computer. The add-on prepares the next cards while you review, so you rarely wait for these times.
+Median and slowest card, one at a time, with the model already loaded. GPU is an RTX 3080 (10 GB). CPU is a Ryzen 5 8600G (6 cores) without its graphics chip, on a server that was also running other programs. `gemma3:12b` doesn't fit entirely on that GPU next to other programs. The add-on prepares the next cards while you review, so you rarely wait for these times.
 
 ## Real decks
 

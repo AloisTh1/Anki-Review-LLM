@@ -49,15 +49,15 @@ How often the new wording asks exactly the same thing, in percent, as judged by 
 
 ![Bars for five models: right, original kept and wrong, in 26 languages and 14 kinds of cards](docs/benchmark-models.svg)
 
-| Model | Download | 26 languages | 14 kinds of cards | Seconds per card |
-|---|--:|--:|--:|--:|
-| `qwen3:8b` (recommended) | 5.2 GB | 81 | 91 | 0.2 to 0.3 |
-| `gemma3:12b` | 8.2 GB | 86 | 93 | 0.9 to 2.0 |
-| `gemma4:e4b` | 6.6 GB | 81 | 92 | 0.2 to 0.3 |
-| `qwen3.5:9b` | 6.6 GB | 79 | 85 | 0.3 to 0.5 |
-| `qwen3.5:4b` | 3.3 GB | 68 | 85 | 0.2 to 0.5 |
+| Model | Download | 26 languages | 14 kinds of cards | Seconds per card, GPU | Seconds per card, CPU |
+|---|--:|--:|--:|--:|--:|
+| `qwen3:8b` (recommended) | 5.2 GB | 81 | 91 | 0.2 to 0.3 | not measured |
+| `gemma3:12b` | 8.2 GB | 86 | 93 | 0.9 to 2.0 | not measured |
+| `gemma4:e4b` | 6.6 GB | 81 | 92 | 0.2 to 0.3 | not measured |
+| `qwen3.5:9b` | 6.6 GB | 79 | 85 | 0.3 to 0.5 | not measured |
+| `qwen3.5:4b` | 3.3 GB | 68 | 85 | 0.2 to 0.5 | 3.3 to 5.7 |
 
-Times are for a card under 50 characters and one over 100, on an RTX 3080. Without a graphics card, expect much longer.
+Times are for a card under 50 characters and one over 100, on an RTX 3080 (GPU), or on a Ryzen 5 8600G with 6 cores and no graphics card (CPU).
 
 <details>
 <summary>By language</summary>
