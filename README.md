@@ -33,8 +33,6 @@ Basic and cloze cards are both reworded. To leave some out, open Tools > Reworde
 
 It also finds models in LM Studio. For another OpenAI-compatible server, set its address in Tools > Add-ons > Anki-Review-LLM > Config. [config.md](config.md) describes every setting.
 
-Tested on Anki 24.11, 25.09 and 26.11 for Linux with Ollama. AnkiDroid and AnkiMobile don't run add-ons.
-
 ## Advanced settings
 
 **Tools > Reworded Questions > Advanced** has the prompt, the server and every other setting. Change the prompt, then click **Test on 5 Cards** to see the result on your own deck before you save. The cards stay the same from one test to the next, so you can compare two prompts.

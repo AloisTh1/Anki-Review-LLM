@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.5.0 (2027-01-01)
+
+### Documentation
+
+- Shorter README
+  ([`a2f681e`](https://github.com/AloisTh1/Anki-Review-LLM/commit/a2f681e596e6c684ff9b942c30f2379557bee3ae))
+
+
 ## v1.4.0 (2026-12-31)
 
 ### Features
