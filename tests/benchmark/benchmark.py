@@ -174,7 +174,7 @@ def charts(args: argparse.Namespace) -> None:
                 width = 3.1 * result[key]
                 if width > 2:
                     body.append(f'<rect x="{x:.1f}" y="{y}" width="{width - 2:.1f}" height="22" fill="{color}"/>')
-                if width > 24:
+                if width > 36:
                     body.append(f'<text x="{x + 7:.1f}" y="{y + 16}" fill="{ink}">{result[key]:.0f}%</text>')
                 x += width
     svg("models", "How often the new wording asks the same thing", 800, 112 + 32 * len(runs), body)

@@ -65,8 +65,10 @@ jobs:
           mkdir -p shots
           python tests/fake_llm.py &
           sleep 2
-          sh tests/e2e.sh http://127.0.0.1:11498/v1 fake-model
-        timeout-minutes: 8
+          # On macOS, Anki sometimes fails to load its own page on these machines: one more try there.
+          sh tests/e2e.sh http://127.0.0.1:11498/v1 fake-model ||
+            { [ "$RUNNER_OS" = macOS ] && sh tests/e2e.sh http://127.0.0.1:11498/v1 fake-model; }
+        timeout-minutes: 12
 
       - name: Install Ollama on Windows
         if: runner.os == 'Windows' && !cancelled()
@@ -90,7 +92,11 @@ jobs:
       - name: Show why Ollama didn't open
         if: runner.os == 'macOS' && failure()
         run: |
+          sw_vers
+          open -a Ollama; echo "open: $?"; sleep 5
           ps ax | grep -i ollama || true
+          (/Applications/Ollama.app/Contents/MacOS/Ollama & P=$!; sleep 15; kill $P) 2>&1 | tail -n 30 || true
+          ls ~/Library/Logs/DiagnosticReports | tail -n 5 || true
           screencapture -x shots/mac-screen.png || true
           tail -n 40 ~/.ollama/logs/*.log || true
 

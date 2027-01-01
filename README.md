@@ -53,7 +53,7 @@ Your settings stay when you update the add-on.
 
 **[Explore the results in the interactive chart](https://aloisthibert.dev/en/anki/ankireword#set-up-the-model)**, or read the [full benchmark](tests/benchmark/README.md).
 
-![Bars for five models: right, original kept and wrong, in 26 languages and 14 kinds of cards](docs/benchmark-models.svg)
+![Bars for eight models: right, original kept and wrong, in 26 languages and 14 kinds of cards](docs/benchmark-models.svg)
 
 Another model (Claude) judged the wordings.
 
@@ -66,7 +66,10 @@ Another model (Claude) judged the wordings.
 | `gemma3:12b` | 8.2 GB | 86 | 93 | 0.9 to 2.0 | not measured |
 | `gemma4:e4b` | 6.6 GB | 81 | 92 | 0.2 to 0.3 | not measured |
 | `qwen3.5:9b` | 6.6 GB | 79 | 85 | 0.3 to 0.5 | not measured |
+| `gemma3:4b` (recommended without a graphics card) | 3.4 GB | 74 | 81 | not measured | 2.5 to 4.4 |
 | `qwen3.5:4b` | 3.3 GB | 68 | 85 | 0.2 to 0.5 | 3.3 to 5.7 |
+| `qwen3.5:2b` | 2.7 GB | 44 | 29 | not measured | 1.9 to 4.0 |
+| `qwen3:1.7b` | 1.4 GB | 32 | 20 | not measured | 1.0 to 1.4 |
 
 Times are for a card under 50 characters and one over 100, on an RTX 3080 (GPU), or on a Ryzen 5 8600G with 6 cores and no graphics card (CPU).
 
