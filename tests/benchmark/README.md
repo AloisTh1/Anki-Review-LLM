@@ -6,7 +6,11 @@ How often does a model reword a question without changing what it asks? Each cel
 - **Original kept**: the model's reply was unusable, so Anki shows your original question.
 - **Wrong**: the meaning changed, the answer leaked, or the language changed.
 
+![Bars for five models: right, original kept and wrong, in 26 languages and 14 kinds of cards](../../docs/benchmark-models.svg)
+
 ## By kind of card
+
+![Right wordings by kind of card and model](../../docs/benchmark-kinds.svg)
 
 | | Cards | qwen3:8b | gemma4:e4b | gemma3:12b | qwen3.5:9b | qwen3.5:4b |
 |---|--:|--:|--:|--:|--:|--:|
@@ -29,6 +33,8 @@ How often does a model reword a question without changing what it asks? Each cel
 73 cards written for this test, each reworded three times. With 4 to 7 cards per row, one card is worth 14 to 25 points: compare models on the last row only.
 
 ## By language
+
+![Right wordings by language and model](../../docs/benchmark-languages.svg)
 
 | | Cards | qwen3:8b | gemma4:e4b | gemma3:12b | qwen3.5:9b | qwen3.5:4b |
 |---|--:|--:|--:|--:|--:|--:|
@@ -91,6 +97,7 @@ On 40 cards of a shared Python deck, `qwen3:8b` got 93 / 3 / 5. On 40 cards of a
 python3 tests/benchmark/benchmark.py run my-run qwen3:8b
 python3 tests/benchmark/benchmark.py judge my-run   # needs the `claude` command
 python3 tests/benchmark/benchmark.py report my-run
+python3 tests/benchmark/benchmark.py charts my-run   # replaces the charts in docs/
 python3 tests/benchmark/benchmark.py speed qwen3:8b
 ```
 
