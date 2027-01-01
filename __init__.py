@@ -155,8 +155,10 @@ def on_question(card: Any) -> None:
 def on_context_menu(web: Any, menu: Any) -> None:
     r = mw.reviewer
     card = r.card
-    if web is r.web and mw.state == "review" and r.state == "question" and card and card is reworded:
-        qconnect(menu.addAction("Show Original Question").triggered, lambda: redraw(card, True))
+    if web is r.web and mw.state == "review" and card and active():
+        entry = menu.addAction("Show Original Question")
+        entry.setEnabled(r.state == "question" and card is reworded)  # greyed out when the original is on screen
+        qconnect(entry.triggered, lambda: redraw(card, True))
 
 
 action = QAction("Reworded Questions…", mw)
