@@ -1,5 +1,7 @@
 # Benchmark
 
+**[Explore the results in the interactive chart](https://aloisthibert.dev/en/anki/ankireword#set-up-the-model)**
+
 How often does a model reword a question without changing what it asks? Each cell reads **right / original kept / wrong**, in percent.
 
 - **Right**: the new wording asks for exactly the same thing.
@@ -13,6 +15,9 @@ The wordings behind these percentages were made on the GPU.
 ## By kind of card
 
 ![Right wordings by kind of card and model](../../docs/benchmark-kinds.svg)
+
+<details>
+<summary>Show the table</summary>
 
 | | Cards | qwen3:8b | gemma4:e4b | gemma3:12b | qwen3.5:9b | qwen3.5:4b |
 |---|--:|--:|--:|--:|--:|--:|
@@ -34,9 +39,14 @@ The wordings behind these percentages were made on the GPU.
 
 73 cards written for this test, each reworded three times. With 4 to 7 cards per row, one card is worth 14 to 25 points: compare models on the last row only.
 
+</details>
+
 ## By language
 
 ![Right wordings by language and model](../../docs/benchmark-languages.svg)
+
+<details>
+<summary>Show the table</summary>
 
 | | Cards | qwen3:8b | gemma4:e4b | gemma3:12b | qwen3.5:9b | qwen3.5:4b |
 |---|--:|--:|--:|--:|--:|--:|
@@ -70,7 +80,12 @@ The wordings behind these percentages were made on the GPU.
 
 The same 20 questions in every language, so one question is worth 5 points. Between two runs of the same model, the figure of a language moved by 5 to 10 points in most cases, and by up to 35. Only the last row is good for comparing models.
 
+</details>
+
 ## Seconds per card
+
+<details>
+<summary>Show the table</summary>
 
 | Model | Runs on | Under 50 characters | 50 to 99 | 100 or more |
 |---|---|--:|--:|--:|
@@ -86,11 +101,16 @@ The same 20 questions in every language, so one question is worth 5 points. Betw
 
 Median and slowest card, one at a time, with the model already loaded. GPU is an RTX 3080 (10 GB). CPU is a Ryzen 5 8600G (6 cores) without its graphics chip, on a server that was also running other programs. `gemma3:12b` doesn't fit entirely on that GPU next to other programs. The add-on prepares the next cards while you review, so you rarely wait for these times.
 
+</details>
+
 ## Real decks
 
 On 40 cards of a shared Python deck, `qwen3:8b` got 93 / 3 / 5. On 40 cards of a shared probability deck, full of formulas and bold text, it got 40 / 58 / 3: more than half kept their original wording. Those decks belong to their authors, so they aren't in this repository and you can't check these two results.
 
 ## Method
+
+<details>
+<summary>Show the method and the commands</summary>
 
 - `cards.txt` has the cards written for this test. `questions.json` has questions from [MKQA](https://github.com/apple/ml-mkqa), which people translated into 26 languages. MKQA has no formulas or code, and many of its questions are about films, songs and sport.
 - `benchmark.py run` uses the add-on's own code and default settings. Cards in a language without the Latin alphabet are left out of the times, which use 20 cards at most per length.
@@ -106,6 +126,8 @@ python3 tests/benchmark/benchmark.py report my-run
 python3 tests/benchmark/benchmark.py charts my-run   # replaces the charts in docs/
 python3 tests/benchmark/benchmark.py speed qwen3:8b
 ```
+
+</details>
 
 ## License
 

@@ -45,9 +45,14 @@ Your settings stay when you update the add-on.
 
 ## How well it works
 
-How often the new wording asks exactly the same thing, in percent, as judged by another model (Claude). The rest changed the meaning, or kept your original question because the reply was unusable. The [benchmark](tests/benchmark/README.md) has both figures, more models and the method.
+**[Explore the results in the interactive chart](https://aloisthibert.dev/en/anki/ankireword#set-up-the-model)**, or read the [full benchmark](tests/benchmark/README.md).
 
 ![Bars for five models: right, original kept and wrong, in 26 languages and 14 kinds of cards](docs/benchmark-models.svg)
+
+Another model (Claude) judged the wordings.
+
+<details>
+<summary>Sizes and times, on a GPU and on a CPU</summary>
 
 | Model | Download | 26 languages | 14 kinds of cards | Seconds per card, GPU | Seconds per card, CPU |
 |---|--:|--:|--:|--:|--:|
@@ -59,65 +64,7 @@ How often the new wording asks exactly the same thing, in percent, as judged by 
 
 Times are for a card under 50 characters and one over 100, on an RTX 3080 (GPU), or on a Ryzen 5 8600G with 6 cores and no graphics card (CPU).
 
-<details>
-<summary>By language</summary>
-
-| Language | `qwen3:8b` | `gemma3:12b` |
-|---|--:|--:|
-| Chinese (traditional) | 100 | 75 |
-| Chinese (Hong Kong) | 95 | 75 |
-| Chinese (simplified) | 95 | 90 |
-| English | 95 | 95 |
-| Thai | 95 | 100 |
-| Italian | 90 | 95 |
-| Japanese | 90 | 95 |
-| Malay | 90 | 70 |
-| Portuguese | 90 | 95 |
-| Swedish | 90 | 80 |
-| Hungarian | 85 | 80 |
-| Korean | 85 | 90 |
-| Spanish | 85 | 100 |
-| Arabic | 80 | 80 |
-| Danish | 80 | 95 |
-| French | 80 | 100 |
-| German | 80 | 80 |
-| Norwegian | 80 | 95 |
-| Polish | 80 | 100 |
-| Vietnamese | 80 | 85 |
-| Russian | 75 | 90 |
-| Turkish | 70 | 85 |
-| Hebrew | 60 | 90 |
-| Dutch | 55 | 70 |
-| Finnish | 55 | 85 |
-| Khmer | 45 | 55 |
-
 </details>
-
-<details>
-<summary>By kind of card</summary>
-
-| Kind of card | `qwen3:8b` | `gemma3:12b` |
-|---|--:|--:|
-| Blanks with a hint or math | 100 | 100 |
-| Bold, italics and colors | 100 | 100 |
-| Code blocks | 100 | 100 |
-| Lists and multiple choice | 100 | 100 |
-| Readings (furigana) and mixed scripts | 100 | 100 |
-| Symbols, entities and special text | 100 | 100 |
-| Two questions in one card | 100 | 100 |
-| Blanks (cloze) | 95 | 81 |
-| Exact wording: negations, numbers and units | 95 | 100 |
-| Code in a sentence | 94 | 100 |
-| Displayed math | 89 | 67 |
-| Long questions | 75 | 83 |
-| Inline math | 67 | 86 |
-| Pictures, sounds and tables | 67 | 100 |
-
-</details>
-
-These two tables are rough: each language has 20 questions and each kind has 4 to 7 cards. In another run, one language moved by 30 points.
-
-`gemma3:12b` is the most accurate, if your graphics card has room for it.
 
 ## What can go wrong
 
