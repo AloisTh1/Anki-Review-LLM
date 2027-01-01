@@ -60,6 +60,8 @@ class Advanced(QDialog):
         self.statements.setToolTip("The model can't tell what these cards ask for, and may give the answer away.")
         self.statements.setChecked(cfg["statements"])
         form = QFormLayout()
+        # macOS keeps fields at their smallest size, which cuts the name of the model.
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         form.addRow(self.enabled)
         for label, widget in (
             ("Model", self.model), ("Temperature", self.temperature), ("Thinking", self.thinking),
