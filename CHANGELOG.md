@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.7.0 (2027-01-01)
+
+### Features
+
+- Rename the add-on to AnkiReword ([#12](https://github.com/AloisTh1/AnkiReword/pull/12),
+  [`122bca0`](https://github.com/AloisTh1/AnkiReword/commit/122bca0c7579cf46998c496d2ee1d9d39e7b9c0f))
+
+
 ## v1.6.0 (2027-01-01)
 
 ### Bug Fixes
