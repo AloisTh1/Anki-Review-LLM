@@ -48,6 +48,12 @@ jobs:
       - name: Install Anki
         run: pip install "aqt[qt6]==26.11"
 
+      - name: Install what Qt needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy libegl1 libgl1 libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libxkbcommon0 libxkbfile1 libasound2t64 libfontconfig1 libdbus-1-3
+
       - name: Review in a real Anki
         env:
           ARL_PYTHON: python
@@ -63,7 +69,7 @@ jobs:
         timeout-minutes: 8
 
       - name: Install Ollama on Windows
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !cancelled()
         shell: pwsh
         run: |
           Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile OllamaSetup.exe
@@ -71,12 +77,22 @@ jobs:
           Get-Process *ollama* | Stop-Process -Force
 
       - name: Install Ollama on macOS
-        if: runner.os == 'macOS'
-        run: brew install --cask ollama-app
+        if: runner.os == 'macOS' && !cancelled()
+        run: |
+          brew install --cask ollama-app
+          # Nobody is there to answer "downloaded from the Internet, open it?"
+          xattr -dr com.apple.quarantine /Applications/Ollama.app
 
       - name: Open Ollama from the setup
-        if: runner.os != 'Linux'
+        if: runner.os != 'Linux' && !cancelled()
         run: python tests/ollama_opens.py
+
+      - name: Show why Ollama didn't open
+        if: runner.os == 'macOS' && failure()
+        run: |
+          ps ax | grep -i ollama || true
+          screencapture -x shots/mac-screen.png || true
+          tail -n 40 ~/.ollama/logs/*.log || true
 
       - uses: actions/upload-artifact@v4
         if: always()

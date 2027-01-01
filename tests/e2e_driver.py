@@ -274,7 +274,7 @@ def other_server(arl):
     result = mw.addonManager.install(os.environ["ARL_PACKAGE"])
     assert not hasattr(result, "errmsg"), result
     assert arl.config() == before and before["wait_s"] == 3 and not before["enabled"]
-    kept = arl.rephrase.Cache(arl.DB_PATH).db.execute("select count(*) from rephrased").fetchone()[0]
+    kept = arl.cache().run("select count(*) from rephrased")[0]
     assert kept, "the update lost the wordings"
 
 
@@ -333,7 +333,7 @@ def scenario():
 
     # The deck page prepares the first cards, so the very first question is already reworded.
     mw.moveToState("overview")
-    yield from wait(lambda: arl.cache().db.execute("select count(*) from rephrased").fetchone()[0] == 3, "3 wordings")
+    yield from wait(lambda: arl.cache().run("select count(*) from rephrased")[0] == 3, "3 wordings")
     mw.moveToState("review")
     yield from pause(2)
     text = TEXT_JS
@@ -484,7 +484,7 @@ def scenario():
     setup.ollama_command = command
 
     # Ollama stopped: the review goes on with the original question.
-    arl.cache().db.execute("delete from rephrased")
+    arl.cache().run("delete from rephrased")
     setup.save(arl.ADDON, base_url="http://127.0.0.1:9/v1", model="x")
     n = col.new_note(col.models.by_name("Basic"))
     n["Front"], n["Back"] = "What does idempotent mean here?", "Same result every time"

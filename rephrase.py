@@ -9,6 +9,7 @@ import re
 import sqlite3
 import urllib.error
 import urllib.request
+from contextlib import closing
 from typing import Callable
 
 OLLAMA = "http://localhost:11434/v1"
@@ -228,21 +229,20 @@ class Cache:
 
     def __init__(self, path: str):
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        self.db = sqlite3.connect(path)
-        self.db.execute(
-            "create table if not exists rephrased (card_id integer primary key, src text, text text)"
-        )
+        self.path = path
+        self.run("create table if not exists rephrased (card_id integer primary key, src text, text text)")
+
+    def run(self, sql: str, args: tuple = ()) -> tuple | None:
+        # Closed every time: on Windows, Anki can't update or delete an add-on that keeps a file open.
+        with closing(sqlite3.connect(self.path)) as db, db:
+            return db.execute(sql, args).fetchone()
 
     def get(self, card_id: int, src: str) -> str | None:
-        row = self.db.execute(
-            "select text from rephrased where card_id=? and src=?", (card_id, src)
-        ).fetchone()
+        row = self.run("select text from rephrased where card_id=? and src=?", (card_id, src))
         return row[0] if row else None
 
     def drop(self, card_id: int) -> None:
-        self.db.execute("delete from rephrased where card_id=?", (card_id,))
-        self.db.commit()
+        self.run("delete from rephrased where card_id=?", (card_id,))
 
     def put(self, card_id: int, src: str, text: str) -> None:
-        self.db.execute("replace into rephrased values (?,?,?)", (card_id, src, text))
-        self.db.commit()
+        self.run("replace into rephrased values (?,?,?)", (card_id, src, text))
