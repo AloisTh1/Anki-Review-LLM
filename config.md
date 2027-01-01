@@ -10,8 +10,6 @@ To pick a model with a few clicks, close this window and open Tools > Reworded Q
 - `wait_s`: seconds before a hidden question comes back in its original wording.
 - `min_words`: questions with fewer words keep their wording.
 - `statements`: `true` also rewords cards that aren't written as a question or a cloze. The model may give the answer away.
-- `hover_original`: `true` shows the original question when you point at **See the original**, under a reworded question.
-- `show_stats`: `true` shows the card's reviews, lapses and interval under a reworded question.
 - `prompt`: instructions for rewording.
 - `skip_fields`: fields that keep their wording, by note type. **Choose Cards** in Tools > Reworded Questions fills this in.
 - `setup_shown`: `true` once the setup window has opened by itself.

@@ -44,13 +44,6 @@ for block in ("<code>a &lt; b &amp;&amp; c</code>", "<pre>x = 1\ny = 2</pre>", "
               "<table><tr><td>Heparin</td></tr></table>", "<ruby>食<rt>た</rt></ruby>"):
     assert rephrase.mask(f"What about {block} here?") == ("What about ⟦0⟧ here?", [block]), block
 
-assert rephrase.bar([], "") == ""
-line = rephrase.bar(["What is <b>x</b>?<script>run()</script>"], "")
-assert "<b>x</b>" in line and "run()" not in line and "See the original" in line
-assert "See the original" not in rephrase.bar([], "New card")
-assert rephrase.stats(0, 0, 0) == "New card"
-assert rephrase.stats(12, 1, 15) == "12 reviews · forgotten 1 time · interval 15 days"
-assert rephrase.stats(1, 0, 0) == "1 review · forgotten 0 times"
 
 with tempfile.TemporaryDirectory() as d:
     c = rephrase.Cache(os.path.join(d, "sub", "c.db"))

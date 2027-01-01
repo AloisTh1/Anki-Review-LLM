@@ -6,7 +6,7 @@ If you always see the same sentence, you end up recognizing the sentence. This A
 
 You review as usual. The answer side shows your original question, and your notes are never modified.
 
-Point at **See the original** under the question to read it without flipping the card. The same line shows the card's reviews, lapses and interval. You can turn off either one in the advanced settings.
+To read it without flipping the card, right-click the question and choose **Show Original Question**.
 
 ![A review with a reworded question](docs/question.png)
 
