@@ -1,4 +1,4 @@
-<img src="docs/logo.svg" alt="AnkiReword" width="420">
+<p align="center"><img src="docs/logo.svg" alt="AnkiReword" width="420"></p>
 
 # AnkiReword
 
@@ -45,77 +45,26 @@ Your settings stay when you update the add-on.
 
 ## How well it works
 
-How often the new wording asks exactly the same thing, in percent, as judged by another model (Claude). The rest changed the meaning, or kept your original question because the reply was unusable. The [benchmark](tests/benchmark/README.md) has both figures, more models and the method.
+**[Explore the results in the interactive chart](https://aloisthibert.dev/en/anki/ankireword#set-up-the-model)**, or read the [full benchmark](tests/benchmark/README.md).
 
-| Model | Download | 26 languages | 14 kinds of cards | Seconds per card |
-|---|--:|--:|--:|--:|
-| `qwen3:8b` (recommended) | 5.2 GB | 81 | 91 | 0.2 to 0.3 |
-| `gemma3:12b` | 8.2 GB | 86 | 93 | 0.9 to 2.0 |
-| `gemma4:e4b` | 6.6 GB | 81 | 92 | 0.2 to 0.3 |
-| `qwen3.5:9b` | 6.6 GB | 79 | 85 | 0.3 to 0.5 |
-| `qwen3.5:4b` | 3.3 GB | 68 | 85 | 0.2 to 0.5 |
+![Bars for five models: right, original kept and wrong, in 26 languages and 14 kinds of cards](docs/benchmark-models.svg)
 
-Times are for a card under 50 characters and one over 100, on an RTX 3080. Without a graphics card, expect much longer.
+Another model (Claude) judged the wordings.
 
 <details>
-<summary>By language</summary>
+<summary>Sizes and times, on a GPU and on a CPU</summary>
 
-| Language | `qwen3:8b` | `gemma3:12b` |
-|---|--:|--:|
-| Chinese (traditional) | 100 | 75 |
-| Chinese (Hong Kong) | 95 | 75 |
-| Chinese (simplified) | 95 | 90 |
-| English | 95 | 95 |
-| Thai | 95 | 100 |
-| Italian | 90 | 95 |
-| Japanese | 90 | 95 |
-| Malay | 90 | 70 |
-| Portuguese | 90 | 95 |
-| Swedish | 90 | 80 |
-| Hungarian | 85 | 80 |
-| Korean | 85 | 90 |
-| Spanish | 85 | 100 |
-| Arabic | 80 | 80 |
-| Danish | 80 | 95 |
-| French | 80 | 100 |
-| German | 80 | 80 |
-| Norwegian | 80 | 95 |
-| Polish | 80 | 100 |
-| Vietnamese | 80 | 85 |
-| Russian | 75 | 90 |
-| Turkish | 70 | 85 |
-| Hebrew | 60 | 90 |
-| Dutch | 55 | 70 |
-| Finnish | 55 | 85 |
-| Khmer | 45 | 55 |
+| Model | Download | 26 languages | 14 kinds of cards | Seconds per card, GPU | Seconds per card, CPU |
+|---|--:|--:|--:|--:|--:|
+| `qwen3:8b` (recommended) | 5.2 GB | 81 | 91 | 0.2 to 0.3 | not measured |
+| `gemma3:12b` | 8.2 GB | 86 | 93 | 0.9 to 2.0 | not measured |
+| `gemma4:e4b` | 6.6 GB | 81 | 92 | 0.2 to 0.3 | not measured |
+| `qwen3.5:9b` | 6.6 GB | 79 | 85 | 0.3 to 0.5 | not measured |
+| `qwen3.5:4b` | 3.3 GB | 68 | 85 | 0.2 to 0.5 | 3.3 to 5.7 |
+
+Times are for a card under 50 characters and one over 100, on an RTX 3080 (GPU), or on a Ryzen 5 8600G with 6 cores and no graphics card (CPU).
 
 </details>
-
-<details>
-<summary>By kind of card</summary>
-
-| Kind of card | `qwen3:8b` | `gemma3:12b` |
-|---|--:|--:|
-| Blanks with a hint or math | 100 | 100 |
-| Bold, italics and colors | 100 | 100 |
-| Code blocks | 100 | 100 |
-| Lists and multiple choice | 100 | 100 |
-| Readings (furigana) and mixed scripts | 100 | 100 |
-| Symbols, entities and special text | 100 | 100 |
-| Two questions in one card | 100 | 100 |
-| Blanks (cloze) | 95 | 81 |
-| Exact wording: negations, numbers and units | 95 | 100 |
-| Code in a sentence | 94 | 100 |
-| Displayed math | 89 | 67 |
-| Long questions | 75 | 83 |
-| Inline math | 67 | 86 |
-| Pictures, sounds and tables | 67 | 100 |
-
-</details>
-
-These two tables are rough: each language has 20 questions and each kind has 4 to 7 cards. In another run, one language moved by 30 points.
-
-`gemma3:12b` is the most accurate, if your graphics card has room for it.
 
 ## What can go wrong
 

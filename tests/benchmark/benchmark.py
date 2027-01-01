@@ -3,6 +3,7 @@
     python3 benchmark.py run NAME MODEL [--split dev|test] [--base URL] [--prompt FILE] [--cards FILE.json]
     python3 benchmark.py judge NAME       # needs the `claude` command
     python3 benchmark.py report NAME...   # Markdown tables
+    python3 benchmark.py charts NAME...   # the three SVG files in docs/
     python3 benchmark.py speed MODEL...   # seconds per card, by length of the question
 
 `run` uses the add-on's own code, so a card fails here for the same reasons as in a review.
@@ -142,6 +143,58 @@ def report(args: argparse.Namespace) -> None:
             print(f"| {NAMES.get(name, name)} | {len({(x["group"], x["question"]) for x in row[0]})} | " + " | ".join(cells) + " |")
 
 
+def svg(name: str, title: str, width: int, height: int, body: list[str]) -> None:
+    (ROOT / "docs" / f"benchmark-{name}.svg").write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" '
+        f'font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#191919">\n<title>{title}</title>\n'
+        f'<rect width="{width}" height="{height}" rx="8" fill="#ffffff"/>\n<text x="20" y="30" font-size="16" font-weight="600">{title}</text>\n'
+        + "\n".join(body) + "\n</svg>\n", encoding="utf-8")
+
+
+def charts(args: argparse.Namespace) -> None:
+    runs = [load(name) for name in args.names]
+    groups = list(dict.fromkeys(x["group"] for x in runs[0]["items"]))
+    kinds, languages = [g for g in groups if g not in NAMES], [g for g in groups if g in NAMES]
+
+    def percent(run: dict, wanted: list[str]) -> dict:
+        return score([x for x in run["items"] if x["group"] in wanted])
+
+    parts = (("right", "Right", "#257de0", "#ffffff"), ("kept", "Original kept", "#c4c4c4", "#191919"), ("wrong", "Wrong", "#f47230", "#191919"))
+    body, x = [], 20
+    for _, label, color, _ in parts:
+        body.append(f'<rect x="{x}" y="46" width="12" height="12" rx="3" fill="{color}"/><text x="{x + 18}" y="57" fill="#666666">{label}</text>')
+        x += 40 + 7 * len(label)
+    for left, wanted, label in ((120, languages, f"{len(languages)} languages"), (470, kinds, f"{len(kinds)} kinds of cards")):
+        body.append(f'<text x="{left}" y="88" font-weight="600">{label}</text>')
+        for i, run in enumerate(runs):
+            y, x, result = 100 + 32 * i, left, percent(run, wanted)
+            if wanted is languages:
+                body.append(f'<text x="108" y="{y + 16}" text-anchor="end">{run["model"]}</text>')
+            for key, _, color, ink in parts:
+                width = 3.1 * result[key]
+                if width > 2:
+                    body.append(f'<rect x="{x:.1f}" y="{y}" width="{width - 2:.1f}" height="22" fill="{color}"/>')
+                if width > 24:
+                    body.append(f'<text x="{x + 7:.1f}" y="{y + 16}" fill="{ink}">{result[key]:.0f}%</text>')
+                x += width
+    svg("models", "How often the new wording asks the same thing", 800, 112 + 32 * len(runs), body)
+
+    blues = "#cce3fd #b6d5f8 #9dc8f7 #84b9f3 #6aabf1 #519ced #338ced #257de0 #2370cd #1b64be #1757ac #0f4a96 #0e3d7e".split()
+    for name, rows, title, left in (("languages", languages, "Right wordings by language, in percent", 180), ("kinds", kinds, "Right wordings by kind of card, in percent", 310)):
+        body = [f'<text x="{left + 98 * i + 48}" y="60" text-anchor="middle" fill="#666666">{run["model"]}</text>' for i, run in enumerate(runs)]
+        # Easiest first, so that the hard ones are easy to find.
+        rows = sorted(rows, key=lambda group: -sum(percent(run, [group])["right"] for run in runs))
+        for j, group in enumerate(rows):
+            y = 70 + 26 * j
+            body.append(f'<text x="{left - 12}" y="{y + 17}" text-anchor="end">{NAMES.get(group, group)}</text>')
+            for i, run in enumerate(runs):
+                right = percent(run, [group])["right"]
+                step = round(max(0, right - 30) / 70 * (len(blues) - 1))  # 30 or less is the lightest
+                body.append(f'<rect x="{left + 98 * i}" y="{y}" width="96" height="24" fill="{blues[step]}"/>'
+                            f'<text x="{left + 98 * i + 48}" y="{y + 17}" text-anchor="middle" fill="{"#ffffff" if step > 6 else "#191919"}">{right:.0f}</text>')
+        svg(name, title, left + 98 * len(runs) + 18, 84 + 26 * len(rows), body)
+
+
 def speed(args: argparse.Namespace) -> None:
     """One card at a time, with the model already loaded, as in a review."""
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8")) | {"base_url": args.base}
@@ -193,6 +246,9 @@ if __name__ == "__main__":
     p = commands.add_parser("report")
     p.add_argument("names", nargs="+")
     p.set_defaults(do=report)
+    p = commands.add_parser("charts")
+    p.add_argument("names", nargs="+")
+    p.set_defaults(do=charts)
     p = commands.add_parser("speed")
     p.add_argument("models", nargs="+")
     p.add_argument("--base", default=rephrase.OLLAMA)
