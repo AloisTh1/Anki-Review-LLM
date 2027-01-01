@@ -25,7 +25,7 @@ import rephrase  # noqa: E402
 
 RESULTS = HERE / "results"
 NOT_LATIN = ("ar", "he", "ja", "km", "ko", "ru", "th", "zh_cn", "zh_hk", "zh_tw")  # a character isn't worth the same
-LANGUAGE = re.compile(r"[a-z]{2}(_[a-z]{2})?")
+NAMES = dict(pair.split("=") for pair in "ar=Arabic da=Danish de=German en=English es=Spanish fi=Finnish fr=French he=Hebrew hu=Hungarian it=Italian ja=Japanese km=Khmer ko=Korean ms=Malay nl=Dutch no=Norwegian pl=Polish pt=Portuguese ru=Russian sv=Swedish th=Thai tr=Turkish vi=Vietnamese zh_cn=Chinese (simplified) zh_hk=Chinese (Hong Kong) zh_tw=Chinese (traditional)".split(" "))
 JUDGE = "claude-sonnet-5-6"
 RULES = """You check flashcards. Each item has an original question, its answer, and a reworded question written by a small language model.
 The reader sees only the reworded question and must recall the same answer.
@@ -130,14 +130,14 @@ def score(items: list[dict]) -> dict:
 def report(args: argparse.Namespace) -> None:
     runs = [load(name) for name in args.names]
     groups = list(dict.fromkeys(x["group"] for x in runs[0]["items"]))
-    for table in ([g for g in groups if not LANGUAGE.fullmatch(g)], [g for g in groups if LANGUAGE.fullmatch(g)]):
+    for table in ([g for g in groups if g not in NAMES], [g for g in groups if g in NAMES]):
         if not table:
             continue
         print("\n| | Wordings | " + " | ".join(r["model"] for r in runs) + " |\n|---|--:|" + "--:|" * len(runs))
         for name, wanted in [(g, [g]) for g in table] + [("**All**", table)]:
             row = [[x for x in r["items"] if x["group"] in wanted] for r in runs]
             cells = [f"{s['right']:.0f} / {s['kept']:.0f} / {s['wrong']:.0f}" for s in map(score, row)]
-            print(f"| {name} | {len(row[0])} | " + " | ".join(cells) + " |")
+            print(f"| {NAMES.get(name, name)} | {len(row[0])} | " + " | ".join(cells) + " |")
 
 
 def speed(args: argparse.Namespace) -> None:
@@ -153,12 +153,13 @@ def speed(args: argparse.Namespace) -> None:
         cells = []
         for low, high in sizes.values():
             times = []
-            for text in [t for t in texts if low <= length(t) < high][:: args.every][:20]:
+            fitting = [t for t in texts if low <= length(t) < high]
+            for text in fitting[:: max(1, len(fitting) // 20)][:20]:
                 start = time.time()
                 rephrase.ask_llm(cfg, text)
                 times.append(time.time() - start)
             times.sort()
-            cells.append(f"{times[len(times) // 2]:.1f} s (max {times[-1]:.1f})")
+            cells.append(f"{times[len(times) // 2]:.1f} s (max {times[-1]:.1f}, {len(times)} cards)")
         print(f"| {model} | " + " | ".join(cells) + " |", flush=True)
 
 
@@ -193,7 +194,6 @@ if __name__ == "__main__":
     p = commands.add_parser("speed")
     p.add_argument("models", nargs="+")
     p.add_argument("--base", default=rephrase.OLLAMA)
-    p.add_argument("--every", type=int, default=1)
     p.set_defaults(do=speed)
     args = parser.parse_args()
     args.do(args)

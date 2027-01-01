@@ -87,6 +87,8 @@ assert rephrase.ask_llm({"prompt": ""}, MATH) == r"With respect to \(x\), what i
 assert sent == ["What is the derivative of $x^2$ with respect to $x$?"], sent
 rephrase.chat = lambda cfg, system, user: "With respect to $x$, what is the derivative of $x^3$?"
 assert rephrase.ask_llm({"prompt": ""}, MATH) is None  # altered formula
+rephrase.chat = lambda cfg, system, user: user.replace("push", "x").replace("pull", "push").replace("x", "pull").replace("What is", "Name")
+assert rephrase.ask_llm({"prompt": ""}, "What is a <b>push</b> or a pull here?") == "Name a pull or a push here?"  # bold on the wrong word
 assert rephrase.asks("フランスの首都はどこですか。") and not rephrase.asks("パリはフランスの首都です。")
 
 assert rephrase.pick({"a:30b": 18_600_000_000, "b:8b": 5_200_000_000, "c:1b": 900_000_000}) == "b:8b"

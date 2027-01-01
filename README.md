@@ -41,22 +41,85 @@ It also finds models in LM Studio. For another OpenAI-compatible server, set its
 
 Your settings stay when you update the add-on.
 
-## Which model
+## How well it works
 
-| Model | Download | Notes |
-|---|---|---|
-| `qwen3:8b` | 5.2 GB | Recommended |
-| `qwen3.5:4b` | 3.3 GB | For smaller computers. Its wordings are less precise, and it sometimes drops bold or italics. |
+How often the new wording asks exactly the same thing, in percent. The rest is mostly wordings that changed the meaning, or your original question when the reply was unusable. The [benchmark](tests/benchmark/README.md) has both figures, more models and the method.
 
-`qwen3:4b` and `gemma3:4b` failed on most of our test questions.
+| Model | Download | 26 languages | 14 kinds of cards | Seconds per card |
+|---|--:|--:|--:|--:|
+| `qwen3:8b` (recommended) | 5.2 GB | 84 | 90 | 0.2 to 0.3 |
+| `gemma4:e4b` | 6.6 GB | 85 | 91 | 0.2 to 0.3 |
+| `gemma3:12b` | 8.2 GB | 85 | 92 | 1.0 to 1.3 |
+| `qwen3.5:9b` | 6.6 GB | 80 | 90 | 0.3 to 0.6 |
+| `qwen3.5:4b` | 3.3 GB | 67 | 86 | 0.2 to 0.4 |
+
+Times are for a card under 50 characters and one over 100, on an RTX 3080. Without a graphics card, expect much longer.
+
+<details>
+<summary>By language</summary>
+
+| Language | `qwen3:8b` | `gemma4:e4b` |
+|---|--:|--:|
+| Chinese (traditional) | 100 | 85 |
+| English | 100 | 100 |
+| Thai | 100 | 100 |
+| Chinese (simplified) | 95 | 90 |
+| Japanese | 95 | 95 |
+| Polish | 95 | 95 |
+| Chinese (Hong Kong) | 90 | 80 |
+| German | 90 | 90 |
+| Italian | 90 | 90 |
+| Norwegian | 90 | 90 |
+| Vietnamese | 90 | 85 |
+| Hungarian | 85 | 55 |
+| Korean | 85 | 90 |
+| Malay | 85 | 80 |
+| Swedish | 85 | 60 |
+| Danish | 80 | 75 |
+| Dutch | 80 | 85 |
+| French | 80 | 95 |
+| Portuguese | 80 | 85 |
+| Khmer | 75 | 70 |
+| Spanish | 75 | 100 |
+| Turkish | 75 | 80 |
+| Arabic | 70 | 85 |
+| Finnish | 70 | 75 |
+| Russian | 65 | 90 |
+| Hebrew | 45 | 90 |
+
+</details>
+
+<details>
+<summary>By kind of card</summary>
+
+| Kind of card | `qwen3:8b` | `gemma4:e4b` |
+|---|--:|--:|
+| Blanks with a hint or math | 100 | 80 |
+| Bold, italics and colors | 100 | 100 |
+| Code blocks | 100 | 92 |
+| Lists and multiple choice | 100 | 83 |
+| Readings (furigana) and mixed scripts | 100 | 100 |
+| Symbols, entities and special text | 100 | 100 |
+| Blanks (cloze) | 95 | 90 |
+| Code in a sentence | 94 | 94 |
+| Two questions in one card | 92 | 75 |
+| Exact wording: negations, numbers and units | 90 | 95 |
+| Displayed math | 89 | 94 |
+| Long questions | 75 | 83 |
+| Pictures, sounds and tables | 67 | 92 |
+| Inline math | 57 | 90 |
+
+</details>
+
+`gemma4:e4b` changes the meaning a little more often on cards, and is better in Hebrew, Russian, Arabic, Spanish and French.
 
 ## What can go wrong
 
 - **The model can change the meaning of a question.** Compare with the original on the answer side when an answer surprises you.
 - **You sometimes wait.** If a wording isn't ready, the card says "The model is rewording this question…" instead of showing the original. After 30 seconds, the original comes back.
 - **Some questions keep their wording.** This happens under four words, when the card isn't written as a question or a cloze ("Hannibal is defeated by Rome"), or when the model's reply is unusable. Long cards with many blanks are the hardest.
-- **Code, lists, tables and furigana never change.** Only the sentence around them is reworded.
-- **Some languages work less well.** In our tests, `qwen3:8b` changed the meaning of an Arabic question.
+- **Formulas, code, lists, tables and furigana never change.** Only the sentence around them is reworded.
+- **Some languages work less well.** `qwen3:8b` gets Hebrew questions right less than half of the time.
 - **A shared deck can contain orders for the model.** The add-on tells the model to ignore them, and shows your original question if the reply adds HTML, a formula or a link, or is far too short or long. A trapped card can still get a misleading wording. The model only writes text: it can't open files or run commands.
 - **If Ollama isn't running**, you see your original questions.
 
@@ -68,7 +131,7 @@ With a model on your computer, your cards stay there. If you set another server,
 
 The add-on prepares the next few cards while you review, then a new wording for each card you see, ready for its next review.
 
-HTML, MathJax, images, sounds and cloze blanks are replaced with placeholders before a question goes to the model, then put back. If the model loses one, the add-on tries again without bold and italics, then keeps the original. The hidden cloze text is never sent.
+HTML, images, sounds and cloze blanks are replaced with placeholders before a question goes to the model, then put back. The model reads formulas, and the add-on checks that they come back unchanged. If something is lost, the add-on tries again without bold and italics, then keeps the original. The hidden cloze text is never sent.
 
 ## Develop
 

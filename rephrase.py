@@ -36,6 +36,7 @@ BLANK = (
     " If the blank starts the sentence, put it at the end, and the other way around."
 )
 EMPHASIS = re.compile(r"</?(?:b|i|u|em|strong)\b[^>]*>")
+EMPHASIZED = re.compile(r"<(b|i|u|em|strong)\b[^>]*>(.*?)</\1>", re.S)
 UNSPACED = "\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff"
 OPEN, CLOSE = "\ue0a1", "\ue0a2"  # private characters that no card contains
 
@@ -122,6 +123,10 @@ def chat(cfg: dict, system: str, user: str) -> str:
     return re.sub(r"<think>.*?</think>", "", reply, flags=re.S).strip()
 
 
+def bold_words(body: str) -> list[str]:
+    return sorted(words.strip().lower() for _, words in EMPHASIZED.findall(body))
+
+
 def ask_llm(cfg: dict, body: str) -> str | None:
     start, core, end = EDGES.fullmatch(body).groups()
     # Small models often misplace bold and italics. A reworded question without them beats no rewording.
@@ -137,6 +142,8 @@ def ask_llm(cfg: dict, body: str) -> str | None:
         for formula in sorted(set(FORMULA.findall(masked)), key=len, reverse=True):
             reply = reply.replace(dollars(formula), formula)
         text = unmask(masked, reply, tokens)
+        if text and bold_words(text) != bold_words(attempt):  # "a <b>push</b> or a pull" became "a <b>pull</b> or a push"
+            continue
         if text and asks(text) == asks(attempt):  # a blank turned into a question loses its clues, and vice versa
             return start + text + end
     return None
