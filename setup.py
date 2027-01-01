@@ -14,15 +14,17 @@ from typing import Any, Callable
 
 from aqt import mw
 from aqt.qt import (
-    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLayout, QProgressBar, QPushButton, Qt, QTimer, QTreeWidget,
-    QTreeWidgetItem, QVBoxLayout, qconnect,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QLayout, QPixmap,
+    QProgressBar, QPushButton, Qt, QTimer, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, qconnect,
 )
 from aqt.utils import openLink, tooltip
 
 from . import rephrase
 from .news import show_news
+from .style import stylesheet
 
 EXAMPLE = "Why does the sky look blue during the day?"
+EXAMPLE_REWORDED = "What makes the sky appear blue in the daytime?"
 # The tested models: size in GB, right questions out of 100 in 26 languages, seconds per question on an RTX 3080
 # and on a Ryzen 5 8600G without a graphics card. See tests/benchmark/README.md.
 MODELS = [
@@ -30,18 +32,18 @@ MODELS = [
     ("qwen3:8b", 5.2, 81, 0.2, None),
     ("gemma4:e4b", 6.6, 81, 0.2, None),
     ("qwen3.5:9b", 6.6, 79, 0.3, None),
+    ("gemma3:4b", 3.4, 74, None, 3.0),
     ("qwen3.5:4b", 3.3, 68, 0.3, 3.6),
+    ("qwen3.5:2b", 2.7, 44, None, 4.0),
 ]
+FASTER = "https://aloisthibert.dev/en/anki/ankireword#make-it-faster"
 WELCOME = """When you review a card, AnkiReword asks the same question in other words. You learn the answer, not the look of the sentence.
-
-Your card:  Why does the sky look blue during the day?
-You see:  What makes the sky appear blue in the daytime?
 
 An AI writes the new question. It's like ChatGPT, but it runs on your computer: it's free, and your cards stay with you.
 
 This needs two things, and the next steps help you get them:
 •  Ollama, a free app that runs AI on your computer.
-•  An AI model, the file that does the writing: 3 to 5 GB, downloaded once.
+•  An AI model, the file that does the writing: 3 to 8 GB, downloaded once.
 
 Your cards are never changed. The AI can get a question wrong: right-click it to see your original."""
 INSTALL = {
@@ -51,7 +53,7 @@ INSTALL = {
               "2. Open that file, drag Ollama into Applications, then open it there.",
 }
 INSTALL_LINUX = "1. Click Download Ollama. Your browser opens a page with a command.\n2. Copy that command into a terminal and run it."
-TEXT_WIDTH = 460
+TEXT_WIDTH = 560
 window: Setup | None = None
 
 
@@ -163,6 +165,37 @@ class Cards(QDialog):
         super().accept()
 
 
+class Example(QWidget):
+    """A question and its new wording, side by side."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 4, 0, 4)
+        row.setSpacing(12)
+        self.before, self.after = QLabel(), QLabel()
+        for name, title, text in (("card", "Your card", self.before), ("new", "What you see", self.after)):
+            frame = QFrame()
+            frame.setObjectName(name)
+            label = QLabel(title)
+            label.setObjectName("muted")
+            text.setTextFormat(Qt.TextFormat.PlainText)
+            text.setWordWrap(True)
+            text.setFixedWidth((TEXT_WIDTH - 12) // 2 - 28)
+            inside = QVBoxLayout(frame)
+            inside.setContentsMargins(13, 10, 13, 12)
+            inside.addWidget(label)
+            inside.addWidget(text, 1, Qt.AlignmentFlag.AlignTop)
+            row.addWidget(frame)
+
+    def set(self, before: str, after: str) -> None:
+        for label, text in ((self.before, before), (self.after, after)):
+            label.setText(text)
+            label.setMinimumHeight(0)
+            label.setMinimumHeight(label.heightForWidth(label.width()))
+        self.show()
+
+
 class Setup(QDialog):
     def __init__(self, addon: str) -> None:
         super().__init__(mw)
@@ -175,9 +208,15 @@ class Setup(QDialog):
         self.timer.setInterval(3000)
         self.timer.setSingleShot(True)
         qconnect(self.timer.timeout, self.check)
-        self.setWindowTitle("Reworded Questions")
+        self.setWindowTitle("AnkiReword")
+        self.setStyleSheet(stylesheet())
+        logo = QLabel()
+        picture = QPixmap(str(Path(__file__).with_name("logo.png")))
+        picture.setDevicePixelRatio(2)
+        logo.setPixmap(picture)
         self.heading = QLabel()
-        self.heading.setStyleSheet("font-size: 16px; font-weight: bold")
+        self.heading.setObjectName("heading")
+        self.example = Example()
         self.text = QLabel()
         self.text.setWordWrap(True)
         self.text.setFixedWidth(TEXT_WIDTH)
@@ -193,6 +232,7 @@ class Setup(QDialog):
         self.bar = QProgressBar()
         self.second, self.main = QPushButton(), QPushButton()
         self.main.setDefault(True)
+        self.main.setObjectName("main")
         for b in (self.second, self.main):
             qconnect(b.clicked, lambda _=False, b=b: b.action())
         self.cards = QPushButton("Choose Cards…")
@@ -205,23 +245,36 @@ class Setup(QDialog):
         self.whats_new.setAutoDefault(False)
         changelog = Path(__file__).with_name("CHANGELOG.md")
         qconnect(self.whats_new.clicked, lambda: show_news(self, "AnkiReword", changelog.read_text(encoding="utf-8")))
+        self.slow = QPushButton("Too slow? It may be running on your processor instead of your graphics card.")
+        self.slow.setObjectName("link")
+        self.slow.setAutoDefault(False)
+        self.slow.setToolTip("Open the guide: how to check, and how to make it faster")
+        qconnect(self.slow.clicked, lambda: openLink(FASTER))
+        header = QHBoxLayout()
+        header.addWidget(logo)
+        header.addStretch()
+        header.addWidget(self.whats_new, 0, Qt.AlignmentFlag.AlignTop)
         buttons = QHBoxLayout()
         buttons.addWidget(self.cards)
         buttons.addWidget(self.advanced)
-        buttons.addWidget(self.whats_new)
         buttons.addStretch()
         buttons.addWidget(self.second)
         buttons.addWidget(self.main)
         layout = QVBoxLayout(self)
         layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)  # the window follows the length of each page
-        for w in (self.heading, self.text, self.skip, self.table, self.choice, self.bar):
+        layout.setContentsMargins(20, 16, 20, 18)
+        layout.setSpacing(12)
+        layout.addLayout(header)
+        for w in (self.heading, self.example, self.text, self.skip, self.table, self.choice, self.bar):
             layout.addWidget(w)
+        layout.addWidget(self.slow, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addLayout(buttons)
         cfg = mw.addonManager.getConfig(addon)
         if cfg["model"] or cfg["setup_shown"]:
             self.look()
         else:
             self.page("Your questions, in new words", WELCOME, ("Get Started", self.look), ("Not Now", self.reject))
+            self.example.set(EXAMPLE, EXAMPLE_REWORDED)
             self.skip.show()
             self.adjustSize()
 
@@ -242,7 +295,8 @@ class Setup(QDialog):
         self.table.hide()
         self.cards.hide()
         self.advanced.hide()
-        self.whats_new.hide()
+        self.slow.hide()
+        self.example.hide()
         self.heading.setText(heading)
         self.choice.setVisible(bool(choices))
         self.choice.setEnabled(True)
@@ -263,6 +317,7 @@ class Setup(QDialog):
         in_background(task, lambda future: None if self.closed else done(future))
 
     def look(self) -> None:
+        self.waiting = False
         self.page("One moment", "Looking for an AI model on this computer…")
         self.check()
 
@@ -294,6 +349,8 @@ class Setup(QDialog):
             current = mw.addonManager.getConfig(self.addon)["model"]
             self.choice.setCurrentText(next((m for m in (self.downloaded, current) if m in models), rephrase.pick(models)))
             self.cards.show()
+            self.advanced.show()
+            self.slow.show()
             if self.downloaded:  # show that it works, without asking
                 self.downloaded = ""
                 self.try_it()
@@ -311,8 +368,6 @@ class Setup(QDialog):
                     ("Download Ollama", lambda: openLink("https://ollama.com/download")),
                 )
             self.timer.start()
-        self.advanced.show()
-        self.whats_new.show()
 
     def offer(self, future: Any) -> None:
         """The tested models, with their times on this kind of computer."""
@@ -328,7 +383,7 @@ class Setup(QDialog):
             "The results come from our tests. Your times will differ.",
             ("Download", self.download),
         )
-        best = "qwen3:8b" if card and card[1] > 7.5 else "qwen3.5:4b"
+        best = "qwen3:8b" if card and card[1] > 7.5 else "gemma3:4b"
         self.table.clear()
         for name, size, right, fast, slow in MODELS:
             seconds = fast if card else slow
@@ -348,8 +403,7 @@ class Setup(QDialog):
         self.table.show()
         height = self.table.header().sizeHint().height() + sum(self.table.visualItemRect(self.table.topLevelItem(i)).height() for i in range(len(MODELS)))
         self.table.setFixedHeight(height + 2 * self.table.frameWidth())
-        self.advanced.show()
-        self.whats_new.show()
+        self.slow.show()
         self.adjustSize()
 
     def open_ollama(self) -> None:
@@ -363,16 +417,20 @@ class Setup(QDialog):
 
     def try_it(self) -> None:
         cfg = {**mw.addonManager.getConfig(self.addon), "base_url": self.base, "model": self.choice.currentData()}
+        self.example.hide()
         self.say("Rewording an example. The first time can take a minute…")
         self.second.setEnabled(False)
 
         def done(future: Any) -> None:
             self.second.setEnabled(True)
             try:
-                reply = future.result() or "This model's reply was unusable. Try again, or pick another model."
+                reply = future.result()
+                problem = "" if reply else "This model's reply was unusable. Try again, or pick another model."
             except Exception as e:
-                reply = rephrase.explain(e, cfg["model"])
-            self.say(f"Original: {EXAMPLE}\n\nReworded: {reply}")
+                problem = rephrase.explain(e, cfg["model"])
+            if not problem:
+                self.example.set(EXAMPLE, reply)
+            self.say(problem or "It works. If you like the result, keep this model.")
 
         self.run(lambda: rephrase.ask_llm(cfg, EXAMPLE), done)
 

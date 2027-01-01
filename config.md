@@ -1,10 +1,10 @@
 To pick a model with a few clicks, close this window and open Tools > Reworded Questions. **Advanced** has every setting below, and a test on your cards.
 
 - `enabled`: `false` turns the add-on off.
-- `base_url`: address of an OpenAI-compatible server. Ollama: `http://localhost:11434/v1`. LM Studio: `http://localhost:1234/v1`.
-- `model`: model name, as the server lists it.
-- `api_key`: empty for a local server. Anki stores it unencrypted.
-- `reasoning_effort`: `"none"` turns off thinking on Ollama, which is much faster. Use `""` if your server rejects the field.
+- `base_url`: address of Ollama. Change it only if Ollama doesn't use its usual address, `http://localhost:11434/v1`.
+- `model`: model name, as Ollama lists it.
+- `api_key`: leave it empty for Ollama. Anki stores it unencrypted.
+- `reasoning_effort`: `"none"` turns off thinking on Ollama, which is much faster. `""` lets the model decide.
 - `temperature`: higher values vary the wording more.
 - `timeout_s`: seconds before a request is dropped.
 - `wait_s`: seconds before a hidden question comes back in its original wording.

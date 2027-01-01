@@ -111,14 +111,12 @@ def fake(url, key=""):
 
 
 rephrase.get_json = fake
-O, L = "http://localhost:11434", "http://localhost:1234"
+O = "http://localhost:11434"
 assert rephrase.detect() == ("", {})
-replies[L + "/v1/models"] = {"data": []}
-assert rephrase.detect() == ("", {})  # LM Studio without a model can't download one for us
 replies[O + "/api/tags"] = {"models": []}
 assert rephrase.detect("http://localhost:9/v1") == (O + "/v1", {})
-replies[L + "/v1/models"] = {"data": [{"id": "gemma"}, {"id": "text-embed"}]}
-assert rephrase.detect() == (L + "/v1", {"gemma": 0})
+replies["http://x/v1/models"] = {"data": [{"id": "gemma"}, {"id": "text-embed"}]}
+assert rephrase.detect("http://x/v1") == ("http://x/v1", {"gemma": 0})  # an address set in an older version still works
 replies[O + "/api/tags"] = {"models": [
     {"name": "qwen3:8b", "size": 5, "capabilities": ["completion"]},
     {"name": "bge", "size": 1, "capabilities": ["embedding"]},

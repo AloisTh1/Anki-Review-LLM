@@ -8,7 +8,7 @@ You review as usual. The answer side shows your original question, and your note
 
 AnkiReword used to be called Anki-Review-LLM. Install it over the old one: your settings stay.
 
-To see the original question before the answer, right-click the question and choose **Show Original Question**.
+To see the original question before the answer, right-click the question and choose **Show Original Question**. **Show Reworded Question** brings the new wording back.
 
 ![A review with a reworded question](docs/question.png)
 
@@ -18,16 +18,20 @@ To see the original question before the answer, right-click the question and cho
 
 1. Download the `.ankiaddon` file from the [latest release](https://github.com/AloisTh1/AnkiReword/releases/latest).
 2. In Anki, open Tools > Add-ons > Install from file, and pick it.
-3. Restart Anki. A window opens and guides you:
-   - If you don't have [Ollama](https://ollama.com), it links to the download. Ollama is free and runs the model on your computer.
-   - If Ollama has no model, it downloads one for you.
-   - Pick a model and click **Use This Model**. **Try It** shows an example first.
+3. Restart Anki. A window explains what the add-on does, then guides you in two steps:
+   - Install [Ollama](https://ollama.com), the free app that runs AI on your computer. If you have it already, the window opens it for you.
+   - Download an AI model, a file of 3 to 8 GB. The window shows how each model did in our tests, and recommends one for your computer.
+4. Look at the example, then click **Use This Model**.
 
-![The window that lists your models](docs/setup.png)
+![The first page, which explains the add-on](docs/welcome.png)
+
+![The tested models, with their results](docs/setup.png)
+
+Ollama uses your graphics card if it can, and your processor otherwise. You have nothing to set, but a processor is slower. [Too slow?](https://aloisthibert.dev/en/anki/ankireword#make-it-faster)
 
 To change the model later, open Tools > Reworded Questions.
 
-LM Studio works too. For another OpenAI-compatible server, set its address in Tools > Reworded Questions > **Advanced**. [config.md](config.md) describes every setting.
+[config.md](config.md) describes every setting.
 
 ## Choose which cards are reworded
 
@@ -37,7 +41,7 @@ Basic and cloze cards are both reworded. To leave some out, open Tools > Reworde
 
 ## Advanced settings
 
-**Tools > Reworded Questions > Advanced** has the prompt, the server and every other setting. Change the prompt, then click **Test on 5 Cards** to see the result on your own deck before you save. The cards stay the same from one test to the next, so you can compare two prompts.
+**Tools > Reworded Questions > Advanced** has the prompt and every other setting. Change the prompt, then click **Test on 5 Cards** to see the result on your own deck before you save. The cards stay the same from one test to the next, so you can compare two prompts.
 
 ![The advanced settings, with a test on a few cards](docs/advanced.png)
 
@@ -78,7 +82,7 @@ Times are for a card under 50 characters and one over 100, on an RTX 3080 (GPU),
 
 ## Privacy
 
-With a model on your computer, your cards stay there. If you set another server, it receives the text of your questions. Wordings are stored in the add-on's `user_files/cache.db`.
+The model runs on your computer, and your cards stay there. Wordings are stored in the add-on's `user_files/cache.db`.
 
 ## How it works
 

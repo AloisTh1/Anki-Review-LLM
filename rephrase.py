@@ -12,7 +12,6 @@ import urllib.request
 from typing import Callable
 
 OLLAMA = "http://localhost:11434/v1"
-LM_STUDIO = "http://localhost:1234/v1"
 
 # What the LLM must give back untouched: code, lists, tables, furigana, whole <script>/<style> blocks and "Q." labels, HTML tags, MathJax, [cloze]/[bracketed] placeholders.
 TOKEN = r"<pre\b.*?</pre>|<code\b.*?</code>|<table\b.*</table>|<ul\b.*</ul>|<ol\b.*</ol>|<ruby\b.*?</ruby>|<script\b.*?</script>|<style\b.*?</style>|<span class=\"qa\">[^<]*</span>|<[^>]+>|\\\(.*?\\\)|\\\[.*?\\\]|\[[^\]<]*\]"
@@ -180,15 +179,14 @@ def list_models(base: str, key: str = "") -> dict[str, int]:
 def detect(configured: str = "", key: str = "") -> tuple[str, dict[str, int]]:
     """(address, models). Models are empty if Ollama has none yet; the address is empty if nothing runs."""
     empty, configured = "", configured.rstrip("/")
-    for base in dict.fromkeys(filter(None, (configured, OLLAMA, LM_STUDIO))):
+    for base in dict.fromkeys(filter(None, (configured, OLLAMA))):
         try:
             models = list_models(base, key if base == configured else "")
         except (OSError, ValueError, KeyError, TypeError):
             continue
         if models:
             return base, models
-        if base != LM_STUDIO:
-            empty = empty or base
+        empty = empty or base
     return empty, {}
 
 
