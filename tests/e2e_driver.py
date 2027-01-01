@@ -271,7 +271,20 @@ def scenario():
     assert w and w.isVisible(), "no window at first start"
     assert "An AI writes the new question" in w.text.text() and not w.advanced.isVisible()
     yield from shot(w, "welcome")
-    w.main.click()
+
+    # Not Now: it comes back at the next start, unless the box is checked.
+    w.second.click()
+    setup.on_start(arl.ADDON)
+    assert setup.window is not w and setup.window.isVisible(), "the welcome page must come back"
+    w = setup.window
+    w.skip.click()
+    w.second.click()
+    setup.on_start(arl.ADDON)
+    assert setup.window is w and not w.isVisible(), "the box was checked"
+    setup.open_window(arl.ADDON)
+    w = setup.window
+    assert not w.skip.isVisible(), "the menu goes straight to the setup"
+    setup.save(arl.ADDON, setup_shown=False)
     yield from wait(lambda: w.main.text() == "Use This Model" and w.choice.count(), "models listed")
     next(b for b in w.findChildren(QPushButton) if b.text() == "What's New").click()
     yield from pause(0.3)
@@ -396,11 +409,17 @@ def scenario():
     server = ThreadingHTTPServer(("127.0.0.1", 0), NewOllama)
     Thread(target=server.serve_forever, daemon=True).start()
     setup.save(arl.ADDON, base_url=f"http://127.0.0.1:{server.server_port}/v1", model="")
-    setup.open_window(arl.ADDON)
-    w = setup.window
-    w.main.click()
-    yield from wait(lambda: w.main.text() == "Download" and w.main.isVisible(), "download page")
-    yield from shot(w, "download")
+    for card, best, where, name in (
+        (None, "qwen3.5:4b", "on your processor", "download-cpu"),
+        (("NVIDIA GeForce RTX 3080", 10.0), "qwen3:8b", "on your graphics card (NVIDIA", "download"),
+    ):
+        setup.graphics = lambda card=card: card
+        setup.open_window(arl.ADDON)
+        w = setup.window
+        w.main.click()
+        yield from wait(lambda: w.main.text() == "Download" and w.main.isVisible(), "download page")
+        assert w.table.currentItem().text(0) == best + " (recommended)" and where in w.text.text(), w.text.text()
+        yield from shot(w, name)
     w.main.click()
     yield from wait(lambda: w.main.text() == "Use This Model" and w.main.isVisible(), "ready after the download")
     yield from wait(lambda: "Original:" in w.text.text() or "qwen3:8b" in w.text.text(), "an example without asking")

@@ -12,4 +12,4 @@ To pick a model with a few clicks, close this window and open Tools > Reworded Q
 - `statements`: `true` also rewords cards that aren't written as a question or a cloze. The model may give the answer away.
 - `prompt`: instructions for rewording.
 - `skip_fields`: fields that keep their wording, by note type. **Choose Cards** in Tools > Reworded Questions fills this in.
-- `setup_shown`: `true` once the setup window has opened by itself.
+- `setup_shown`: `true` stops the setup window from opening by itself.

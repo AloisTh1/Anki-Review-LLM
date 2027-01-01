@@ -14,7 +14,7 @@ from typing import Any, Callable
 
 from aqt import mw
 from aqt.qt import (
-    QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLayout, QProgressBar, QPushButton, Qt, QTimer, QTreeWidget,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLayout, QProgressBar, QPushButton, Qt, QTimer, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, qconnect,
 )
 from aqt.utils import openLink, tooltip
@@ -23,9 +23,14 @@ from . import rephrase
 from .news import show_news
 
 EXAMPLE = "Why does the sky look blue during the day?"
-DOWNLOADS = [
-    ("Recommended: 5.2 GB, for a computer with 16 GB of memory", "qwen3:8b"),
-    ("Smaller: 3.3 GB, for a computer with 8 GB of memory", "qwen3.5:4b"),
+# The tested models: size in GB, right questions out of 100 in 26 languages, seconds per question on an RTX 3080
+# and on a Ryzen 5 8600G without a graphics card. See tests/benchmark/README.md.
+MODELS = [
+    ("gemma3:12b", 8.2, 86, 1.1, None),
+    ("qwen3:8b", 5.2, 81, 0.2, None),
+    ("gemma4:e4b", 6.6, 81, 0.2, None),
+    ("qwen3.5:9b", 6.6, 79, 0.3, None),
+    ("qwen3.5:4b", 3.3, 68, 0.3, 3.6),
 ]
 WELCOME = """When you review a card, AnkiReword asks the same question in other words. You learn the answer, not the look of the sentence.
 
@@ -62,7 +67,7 @@ def in_background(task: Callable, done: Callable) -> None:
 
 
 def on_start(addon: str) -> None:
-    """Open the window by itself once, after the installation."""
+    """Open the window by itself until a model is chosen, or until the user says not to."""
     cfg = mw.addonManager.getConfig(addon)
     # Up to 1.3.0 the prompt had these examples, and models put "capital" in unrelated questions.
     prompt = cfg["prompt"].replace(" (e.g. capital, derivative)", "")
@@ -71,7 +76,6 @@ def on_start(addon: str) -> None:
     if prompt != cfg["prompt"]:
         save(addon, prompt=prompt)
     if cfg["enabled"] and not cfg["model"] and not cfg["setup_shown"]:
-        save(addon, setup_shown=True)
         open_window(addon)
 
 
@@ -92,9 +96,20 @@ def question_fields(notetype: dict) -> list[str]:
     return [f["name"] for f in notetype["flds"] if f["name"] in used]
 
 
-def fast_graphics() -> bool:
-    """An NVIDIA card or an Apple chip. Without one, the processor does the work, and only small models are quick."""
-    return bool(shutil.which("nvidia-smi")) or (sys.platform == "darwin" and platform.machine() == "arm64")
+def graphics() -> tuple[str, float] | None:
+    """The graphics card that Ollama will use and its memory in GB, or None if the processor does the work."""
+    if sys.platform == "darwin":
+        return ("Apple chip", 8.0) if platform.machine() == "arm64" else None
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ).stdout
+        name, memory = out.splitlines()[0].rsplit(",", 1)
+        card = name.strip(), float(memory) / 1024
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return None
+    return card if card[1] > 3.5 else None  # too small for any of the models
 
 
 def ollama_command() -> list[str] | None:
@@ -167,6 +182,12 @@ class Setup(QDialog):
         self.text.setWordWrap(True)
         self.text.setFixedWidth(TEXT_WIDTH)
         self.text.setTextFormat(Qt.TextFormat.PlainText)
+        self.skip = QCheckBox("Don't show this again")
+        qconnect(self.skip.toggled, lambda on: save(addon, setup_shown=on))
+        self.table = QTreeWidget()
+        self.table.setAccessibleName("AI models to download")
+        self.table.setRootIsDecorated(False)
+        self.table.setHeaderLabels(["AI model", "Download", "Right questions", "Time per question"])
         self.choice = QComboBox()
         self.choice.setAccessibleName("Model")
         self.bar = QProgressBar()
@@ -193,13 +214,16 @@ class Setup(QDialog):
         buttons.addWidget(self.main)
         layout = QVBoxLayout(self)
         layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)  # the window follows the length of each page
-        for w in (self.heading, self.text, self.choice, self.bar):
+        for w in (self.heading, self.text, self.skip, self.table, self.choice, self.bar):
             layout.addWidget(w)
         layout.addLayout(buttons)
-        if mw.addonManager.getConfig(addon)["model"]:
+        cfg = mw.addonManager.getConfig(addon)
+        if cfg["model"] or cfg["setup_shown"]:
             self.look()
         else:
             self.page("Your questions, in new words", WELCOME, ("Get Started", self.look), ("Not Now", self.reject))
+            self.skip.show()
+            self.adjustSize()
 
     def done(self, result: int) -> None:  # every way of closing a QDialog ends here
         self.closed = True
@@ -214,6 +238,8 @@ class Setup(QDialog):
 
     def page(self, heading: str, text: str, main: tuple | None = None, second: tuple | None = None, choices: list | None = None) -> None:
         self.bar.hide()
+        self.skip.hide()
+        self.table.hide()
         self.cards.hide()
         self.advanced.hide()
         self.whats_new.hide()
@@ -272,14 +298,8 @@ class Setup(QDialog):
                 self.downloaded = ""
                 self.try_it()
         elif self.base:
-            self.page(
-                "Step 2 of 2: download the AI model",
-                "This is the file that writes the new questions. It's big, but you only download it once, and then it works without internet. "
-                "If you're not sure, keep this one.",
-                ("Download", self.download),
-                None,
-                DOWNLOADS,
-            )
+            self.run(graphics, self.offer)
+            return
         else:
             if ollama_command():
                 self.page("Step 1 of 2: open Ollama", "Ollama is the app that runs AI on your computer. You already have it, but it's closed.", ("Open Ollama", self.open_ollama))
@@ -293,6 +313,44 @@ class Setup(QDialog):
             self.timer.start()
         self.advanced.show()
         self.whats_new.show()
+
+    def offer(self, future: Any) -> None:
+        """The tested models, with their times on this kind of computer."""
+        card = future.result()
+        if card:
+            runs = f"It will run on your graphics card ({card[0]}), which is fast."
+        else:
+            runs = "No NVIDIA card or Apple chip was found, so it will probably run on your processor. That works, but it's slower."
+        self.page(
+            "Step 2 of 2: download the AI model",
+            "This is the file that writes the new questions. You download it once, and then it works without internet.\n\n"
+            + runs + " Ollama takes care of this, you have nothing to set.\n\n"
+            "The results come from our tests. Your times will differ.",
+            ("Download", self.download),
+        )
+        best = "qwen3:8b" if card and card[1] > 7.5 else "qwen3.5:4b"
+        self.table.clear()
+        for name, size, right, fast, slow in MODELS:
+            seconds = fast if card else slow
+            row = QTreeWidgetItem(self.table, [
+                name + (" (recommended)" if name == best else ""), f"{size} GB", "", f"{seconds} s" if seconds else "not tested",
+            ])
+            row.setData(0, Qt.ItemDataRole.UserRole, name)
+            row.setData(2, Qt.ItemDataRole.AccessibleTextRole, f"{right} out of 100")
+            score = QProgressBar()
+            score.setValue(right)
+            score.setFormat("%v of 100")
+            self.table.setItemWidget(row, 2, score)
+            if name == best:
+                self.table.setCurrentItem(row)
+        for column in range(4):
+            self.table.resizeColumnToContents(column)
+        self.table.show()
+        height = self.table.header().sizeHint().height() + sum(self.table.visualItemRect(self.table.topLevelItem(i)).height() for i in range(len(MODELS)))
+        self.table.setFixedHeight(height + 2 * self.table.frameWidth())
+        self.advanced.show()
+        self.whats_new.show()
+        self.adjustSize()
 
     def open_ollama(self) -> None:
         self.main.setEnabled(False)
@@ -324,7 +382,7 @@ class Setup(QDialog):
         self.accept()
 
     def download(self) -> None:
-        model = self.choice.currentData()
+        model = self.table.currentItem().data(0, Qt.ItemDataRole.UserRole)
         self.page("Downloading the AI model", f"{model} is on its way. You can keep using Anki, but leave this window open.", None, ("Cancel", self.reject))
         self.bar.setRange(0, 0)
         self.bar.show()
