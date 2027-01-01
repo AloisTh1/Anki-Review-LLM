@@ -60,8 +60,8 @@ def has_words(body: str, min_words: int = 4) -> bool:
 
 def asks(body: str) -> bool:
     # "Hannibal is defeated by Rome" may ask for a date: only the answer tells, so the LLM would ask something else.
-    # Japanese questions may end with か and no question mark.
-    return bool(re.search(r"[?？؟]|か[。．]?\s*$", PROTECTED.sub(" ", body)))
+    # Japanese questions may end with か and no question mark, but 静か (quiet) is an adjective.
+    return bool(re.search(r"[?？؟]|(?<![静確豊僅ず])か[。．]?\s*$", PROTECTED.sub(" ", body)))
 
 
 def digest(parts: list[str], cfg: dict) -> str:
@@ -74,7 +74,7 @@ def mask(body: str, formulas: bool = False) -> tuple[str, list[str]]:
     tokens: list[str] = []
 
     def sub(m: re.Match) -> str:
-        if formulas and FORMULA.fullmatch(m.group(0)):
+        if formulas and "<" not in m.group(0) and FORMULA.fullmatch(m.group(0)):  # a tag inside could hold the cloze answer
             return m.group(0)
         tokens.append(m.group(0))
         return f"⟦{len(tokens) - 1}⟧"
@@ -86,7 +86,7 @@ def unmask(masked: str, reply: str, tokens: list[str]) -> str | None:
     """Return the reworded HTML, or None if the reply is unchanged, adds HTML, a formula or a link, is far too short or long, or loses/reorders a token."""
     reply = re.sub(r"^```\w*\n|\n?```$", "", reply).strip()
     text = FORMULA.sub(" ", reply)
-    if not reply or reply == masked.strip() or re.search(r"<[a-zA-Z/!?]", text) or PROTECTED.search(text):
+    if not reply or letters(reply) == letters(masked) or re.search(r"<[a-zA-Z/!?]", text) or PROTECTED.search(text):
         return None
     formulas = FORMULA.findall(masked)
     if sorted(FORMULA.findall(reply)) != sorted(formulas) or (formulas and "$" in text):
@@ -96,6 +96,11 @@ def unmask(masked: str, reply: str, tokens: list[str]) -> str | None:
     if re.findall(r"⟦(\d+)⟧", reply) != [str(i) for i in range(len(tokens))]:
         return None
     return re.sub(r"⟦(\d+)⟧", lambda m: tokens[int(m.group(1))], reply)
+
+
+def letters(text: str) -> str:
+    """Without capitals, spaces or punctuation: a wording that only changes those isn't one."""
+    return re.sub(r"[\W_]+", "", text).casefold()
 
 
 def dollars(formula: str) -> str:
@@ -123,8 +128,11 @@ def chat(cfg: dict, system: str, user: str) -> str:
     return re.sub(r"<think>.*?</think>", "", reply, flags=re.S).strip()
 
 
-def bold_words(body: str) -> list[str]:
-    return sorted(words.strip().lower() for _, words in EMPHASIZED.findall(body))
+def emphasis_moved(before: str, after: str) -> bool:
+    """Whether bold or italics landed on other words of the question. A synonym in bold is fine."""
+    old, new = ([(tag, words.strip().lower()) for tag, words in EMPHASIZED.findall(body)] for body in (before, after))
+    others = EMPHASIZED.sub(" ", before).lower() + "".join(words for _, words in old)
+    return any(pair not in old and pair[1] in others for pair in new)
 
 
 def ask_llm(cfg: dict, body: str) -> str | None:
@@ -139,10 +147,10 @@ def ask_llm(cfg: dict, body: str) -> str | None:
         if blanks:
             prompt += BLANK.format(" and ".join(blanks))
         reply = chat(cfg, prompt + " /no_think", FORMULA.sub(lambda m: dollars(m.group(0)), masked))
-        for formula in sorted(set(FORMULA.findall(masked)), key=len, reverse=True):
+        for formula in sorted(set(FORMULA.findall(masked)), key=lambda f: len(dollars(f)), reverse=True):
             reply = reply.replace(dollars(formula), formula)
         text = unmask(masked, reply, tokens)
-        if text and bold_words(text) != bold_words(attempt):  # "a <b>push</b> or a pull" became "a <b>pull</b> or a push"
+        if text and emphasis_moved(attempt, text):  # "a <b>push</b> or a pull" became "a <b>pull</b> or a push"
             continue
         if text and asks(text) == asks(attempt):  # a blank turned into a question loses its clues, and vice versa
             return start + text + end

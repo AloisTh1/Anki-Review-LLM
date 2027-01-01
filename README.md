@@ -6,7 +6,7 @@ If you always see the same sentence, you end up recognizing the sentence. This A
 
 You review as usual. The answer side shows your original question, and your notes are never modified.
 
-To read it without flipping the card, right-click the question and choose **Show Original Question**.
+To see the original question before the answer, right-click the question and choose **Show Original Question**.
 
 ![A review with a reworded question](docs/question.png)
 
@@ -19,11 +19,13 @@ To read it without flipping the card, right-click the question and choose **Show
 3. Restart Anki. A window opens and guides you:
    - If you don't have [Ollama](https://ollama.com), it links to the download. Ollama is free and runs the model on your computer.
    - If Ollama has no model, it downloads one for you.
-   - If you already have models, it lists them. **Try It** shows an example.
+   - Pick a model and click **Use This Model**. **Try It** shows an example first.
 
 ![The window that lists your models](docs/setup.png)
 
 To change the model later, open Tools > Reworded Questions.
+
+LM Studio works too. For another OpenAI-compatible server, set its address in Tools > Reworded Questions > **Advanced**. [config.md](config.md) describes every setting.
 
 ## Choose which cards are reworded
 
@@ -31,19 +33,17 @@ Basic and cloze cards are both reworded. To leave some out, open Tools > Reworde
 
 ![The list of note types and fields](docs/cards.png)
 
-It also finds models in LM Studio. For another OpenAI-compatible server, set its address in Tools > Add-ons > Anki-Review-LLM > Config. [config.md](config.md) describes every setting.
-
 ## Advanced settings
 
 **Tools > Reworded Questions > Advanced** has the prompt, the server and every other setting. Change the prompt, then click **Test on 5 Cards** to see the result on your own deck before you save. The cards stay the same from one test to the next, so you can compare two prompts.
 
-![The advanced settings, with a test on five cards](docs/advanced.png)
+![The advanced settings, with a test on a few cards](docs/advanced.png)
 
 Your settings stay when you update the add-on.
 
 ## How well it works
 
-How often the new wording asks exactly the same thing, in percent. The rest is mostly wordings that changed the meaning, or your original question when the reply was unusable. The [benchmark](tests/benchmark/README.md) has both figures, more models and the method.
+How often the new wording asks exactly the same thing, in percent, as judged by another model (Claude). The rest changed the meaning, or kept your original question because the reply was unusable. The [benchmark](tests/benchmark/README.md) has both figures, more models and the method.
 
 | Model | Download | 26 languages | 14 kinds of cards | Seconds per card |
 |---|--:|--:|--:|--:|

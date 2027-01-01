@@ -89,6 +89,15 @@ rephrase.chat = lambda cfg, system, user: "With respect to $x$, what is the deri
 assert rephrase.ask_llm({"prompt": ""}, MATH) is None  # altered formula
 rephrase.chat = lambda cfg, system, user: user.replace("push", "x").replace("pull", "push").replace("x", "pull").replace("What is", "Name")
 assert rephrase.ask_llm({"prompt": ""}, "What is a <b>push</b> or a pull here?") == "Name a pull or a push here?"  # bold on the wrong word
+moved = rephrase.emphasis_moved
+assert not moved("<b>What is the capital of France?</b>", "<b>France has which capital?</b>")
+assert not moved("Which drug is <b>not recommended</b> here?", "Here, which drug is <b>not advised</b>?")
+assert moved("Is <b>A</b> the cause of <i>B</i>?", "Is <b>B</b> the cause of <i>A</i>?")
+assert rephrase.unmask("wie stierf op de brug", "Wie stierf op de brug?", []) is None  # not a new wording
+assert "SECRET" not in rephrase.mask(r'\(x=<span class="cloze" data-cloze="SECRET">[...]</span>\) here', formulas=True)[0]
+rephrase.chat = lambda cfg, system, user: "How does $x^2$ behave, given $$x^2$$?" if "$" in user else ""
+assert rephrase.ask_llm({"prompt": ""}, r"Given \(x^2\), how does \[x^2\] behave?") == r"How does \(x^2\) behave, given \[x^2\]?"
+assert not rephrase.asks("京都の冬はとても静か。") and rephrase.asks("原因は何か。")
 assert rephrase.asks("フランスの首都はどこですか。") and not rephrase.asks("パリはフランスの首都です。")
 
 assert rephrase.pick({"a:30b": 18_600_000_000, "b:8b": 5_200_000_000, "c:1b": 900_000_000}) == "b:8b"

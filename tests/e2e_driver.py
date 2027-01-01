@@ -366,11 +366,12 @@ def scenario():
     setup.save(arl.ADDON, prompt=default)
     assert "prompt" not in mw.addonManager.addonMeta(arl.ADDON)["config"]
 
-    # The examples of the old default prompt go away, whether it was customized or not.
-    for own in ("", " Be brief."):
-        setup.save(arl.ADDON, prompt=default.replace("key words", "key words (e.g. capital, derivative)") + own)
+    # The default prompt of 1.5.0 and its older examples give way to the new one. A customized prompt stays.
+    old = "Reword the flashcard question you receive: change the sentence structure and the everyday words, so it asks for exactly the same thing and has exactly the same correct answer. Keep the same language. Keep names, technical terms and key words unchanged. Do not answer it and do not add hints or information. Reply with the reworded question only."
+    for saved, kept in ((old, default), (old.replace("key words", "key words (e.g. capital, derivative)"), default), (old + " Be brief.", old + " Be brief.")):
+        setup.save(arl.ADDON, prompt=saved)
         setup.on_start(arl.ADDON)
-        assert arl.config()["prompt"] == default + own, arl.config()["prompt"]
+        assert arl.config()["prompt"] == kept, arl.config()["prompt"]
     setup.save(arl.ADDON, prompt=default)
 
     # A fresh Ollama: one click downloads a model.

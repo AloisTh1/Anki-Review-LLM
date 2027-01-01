@@ -72,7 +72,8 @@ def run(args: argparse.Namespace) -> None:
     cfg.update(base_url=args.base, model=args.model)
     if args.prompt:
         cfg["prompt"] = Path(args.prompt).read_text(encoding="utf-8").strip()
-    cfg["temperature"] = args.temperature or cfg["temperature"]
+    if args.temperature is not None:
+        cfg["temperature"] = args.temperature
     if args.cards:
         items = json.loads(Path(args.cards).read_text(encoding="utf-8"))
     else:
@@ -113,12 +114,13 @@ def judge(args: argparse.Namespace) -> None:
     data = load(args.name)
     todo = [x for x in data["items"] if x["reworded"] and "verdict" not in x]
     batches = [todo[i:i + 25] for i in range(0, len(todo), 25)]
-    with concurrent.futures.ThreadPoolExecutor(6) as pool:
-        verdicts = {v["id"]: v for found in pool.map(ask_judge, batches) for v in found}
-    for item in todo:
-        item.update(verdict=verdicts[item["id"]]["verdict"], why=verdicts[item["id"]]["why"])
     data["judge"] = JUDGE
-    save(args.name, data)
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        for batch, found in zip(batches, pool.map(ask_judge, batches)):
+            verdicts = {v["id"]: v for v in found}
+            for item in batch:
+                item.update(verdict=verdicts[item["id"]]["verdict"], why=verdicts[item["id"]]["why"])
+            save(args.name, data)  # a failed batch doesn't lose the others
     print(args.name, score(data["items"]))
 
 
@@ -133,11 +135,11 @@ def report(args: argparse.Namespace) -> None:
     for table in ([g for g in groups if g not in NAMES], [g for g in groups if g in NAMES]):
         if not table:
             continue
-        print("\n| | Wordings | " + " | ".join(r["model"] for r in runs) + " |\n|---|--:|" + "--:|" * len(runs))
+        print("\n| | Cards | " + " | ".join(r["model"] for r in runs) + " |\n|---|--:|" + "--:|" * len(runs))
         for name, wanted in [(g, [g]) for g in table] + [("**All**", table)]:
             row = [[x for x in r["items"] if x["group"] in wanted] for r in runs]
             cells = [f"{s['right']:.0f} / {s['kept']:.0f} / {s['wrong']:.0f}" for s in map(score, row)]
-            print(f"| {NAMES.get(name, name)} | {len(row[0])} | " + " | ".join(cells) + " |")
+            print(f"| {NAMES.get(name, name)} | {len({x["question"] for x in row[0]})} | " + " | ".join(cells) + " |")
 
 
 def speed(args: argparse.Namespace) -> None:
