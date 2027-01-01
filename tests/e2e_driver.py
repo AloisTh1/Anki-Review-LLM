@@ -171,7 +171,7 @@ def other_server(arl):
     def entries(web):
         menu = QMenu()
         gui_hooks.webview_will_show_context_menu(web, menu)
-        return menu, [a for a in menu.actions() if a.text() in ("Show Original Question", "Show Reworded Question")]
+        return menu, menu.actions()
 
     assert (yield from js("document.getElementById('arl-bar') === null"))
     assert not entries(mw.toolbar.web)[1], "only in the review"
@@ -190,6 +190,20 @@ def other_server(arl):
     assert (yield from js(text)) == again, "the same wording must come back"
     menu, found = entries(mw.reviewer.web)
     assert found[0].text() == "Show Original Question"
+
+    # A bad wording: another one, whether it's prepared or not.
+    for ready in (True, False):
+        before = yield from js(text)
+        menu, found = entries(mw.reviewer.web)
+        assert found[1].text() == "Reword Again" and found[1].isEnabled()
+        if not ready:
+            arl.cache().put(mw.reviewer.card.id, arl.last[1], json.dumps(arl.last[2]))
+        found[1].trigger()
+        yield from wait(lambda: arl.waiting is None, "another wording")
+        yield from pause(0.6)
+        shown = yield from js(text)
+        assert shown.startswith("Wording ") and shown != before, (before, shown)
+        yield from wait(lambda: not arl.pending, "wording after Reword Again")
 
     # An edited card never shows a wording of its old text.
     yield from wait(lambda: not arl.pending, "wording prepared before the edit")
@@ -213,6 +227,7 @@ def other_server(arl):
         assert (yield from js(text)).strip() == kept
         menu, found = entries(mw.reviewer.web)
         assert not found[0].isEnabled(), "nothing to show for " + kept
+        assert not found[1].isEnabled(), "nothing to throw away for " + kept
         assert not any(kept in question for question in OtherServer.received), OtherServer.received
 
     # Unless statements are allowed.

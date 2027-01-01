@@ -8,13 +8,15 @@ You review as usual. The answer side shows your original question, and your note
 
 AnkiReword used to be called Anki-Review-LLM. Install it over the old one: your settings stay.
 
-To see the original question before the answer, right-click the question and choose **Show Original Question**. **Show Reworded Question** brings the new wording back.
+To see the original question before the answer, right-click the question and choose **Show Original Question**. **Show Reworded Question** brings the new wording back, and **Reword Again** replaces a bad one.
 
 ![A review with a reworded question](docs/question.png)
 
 *The card says "What is the difference between a push and a pull subscription in Pub/Sub?"*
 
 ## Install
+
+AnkiReword works on a computer (Windows, Mac or Linux). Anki on phones and tablets doesn't support add-ons.
 
 1. Download the `.ankiaddon` file from the [latest release](https://github.com/AloisTh1/AnkiReword/releases/latest).
 2. In Anki, open Tools > Add-ons > Install from file, and pick it.

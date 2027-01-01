@@ -103,6 +103,16 @@ def redraw(card: Any, original: bool) -> None:
     r.web.eval(f"_showQuestion({json.dumps(q)}, {json.dumps(a)}, '{body_class}');")
 
 
+def reword_again(card: Any) -> None:
+    """Throw this wording away, for the one prepared for next time or a new one."""
+    global last
+    digest, wordings = last[1:]
+    if card.id in pending or cache().get(card.id, digest) == json.dumps(wordings):
+        cache().drop(card.id)
+    last = None
+    redraw(card, False)
+
+
 def active() -> bool:
     cfg = config()
     return bool(cfg["enabled"] and cfg["model"])
@@ -161,10 +171,14 @@ def on_context_menu(web: Any, menu: Any) -> None:
     r = mw.reviewer
     card = r.card
     if web is r.web and mw.state == "review" and card and active():
-        back = card is not reworded and last is not None and last[0] is card and any(last[2])
+        has_wording = r.state == "question" and last is not None and last[0] is card and any(last[2])
+        back = has_wording and card is not reworded
         entry = menu.addAction("Show Reworded Question" if back else "Show Original Question")
-        entry.setEnabled(r.state == "question" and (back or card is reworded))  # greyed out when there is no wording
+        entry.setEnabled(has_wording)
         qconnect(entry.triggered, lambda: redraw(card, not back))
+        again = menu.addAction("Reword Again")
+        again.setEnabled(has_wording)
+        qconnect(again.triggered, lambda: reword_again(card))
 
 
 action = QAction("Reworded Questions…", mw)

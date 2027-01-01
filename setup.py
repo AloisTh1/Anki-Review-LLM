@@ -110,8 +110,31 @@ def graphics() -> tuple[str, float] | None:
         name, memory = out.splitlines()[0].rsplit(",", 1)
         card = name.strip(), float(memory) / 1024
     except (OSError, subprocess.SubprocessError, ValueError, IndexError):
-        return None
+        card = max(other_cards(), key=lambda card: card[1], default=("", 0.0))
     return card if card[1] > 3.5 else None  # too small for any of the models
+
+
+def other_cards() -> list[tuple[str, float]]:
+    """AMD and Intel cards, from what their drivers tell the system."""
+    found = []
+    if sys.platform == "win32":
+        import winreg
+
+        adapters = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+        for i in range(20):
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"{adapters}\{i:04}") as key:
+                    name = winreg.QueryValueEx(key, "DriverDesc")[0]
+                    found.append((name, int(winreg.QueryValueEx(key, "HardwareInformation.qwMemorySize")[0]) / 1024**3))
+            except (OSError, TypeError, ValueError):  # no such adapter, or one without memory of its own
+                continue
+    else:
+        for file in Path("/sys/class/drm").glob("card*/device/mem_info_vram_total"):  # only AMD's driver has it
+            try:
+                found.append(("AMD", int(file.read_text()) / 1024**3))
+            except (OSError, ValueError):
+                continue
+    return found
 
 
 def ollama_command() -> list[str] | None:
@@ -381,9 +404,9 @@ class Setup(QDialog):
         """The tested models, with their times on this kind of computer."""
         card = future.result()
         if card:
-            runs = f"It will run on your graphics card ({card[0]}), which is fast."
+            runs = f"It should run on your graphics card ({card[0]}), which is fast."
         else:
-            runs = "No NVIDIA card or Apple chip was found, so it will probably run on your processor. That works, but it's slower."
+            runs = "No suitable graphics card was found, so it will probably run on your processor. That works, but it's slower."
         self.page(
             "Step 2 of 2: download the AI model",
             "This is the file that writes the new questions. You download it once, and then it works without internet.\n\n"

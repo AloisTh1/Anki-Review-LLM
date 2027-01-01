@@ -239,6 +239,10 @@ class Cache:
         ).fetchone()
         return row[0] if row else None
 
+    def drop(self, card_id: int) -> None:
+        self.db.execute("delete from rephrased where card_id=?", (card_id,))
+        self.db.commit()
+
     def put(self, card_id: int, src: str, text: str) -> None:
         self.db.execute("replace into rephrased values (?,?,?)", (card_id, src, text))
         self.db.commit()
