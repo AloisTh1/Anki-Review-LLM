@@ -75,8 +75,11 @@ jobs:
         shell: pwsh
         run: |
           Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile OllamaSetup.exe
-          Start-Process .\OllamaSetup.exe -ArgumentList "/VERYSILENT","/NORESTART" -Wait
+          # -Wait would also wait for Ollama itself, which the installer opens.
+          $setup = Start-Process .\OllamaSetup.exe -ArgumentList "/VERYSILENT","/NORESTART" -PassThru
+          $setup.WaitForExit()
           Get-Process *ollama* | Stop-Process -Force
+        timeout-minutes: 8
 
       - name: Install Ollama on macOS
         if: runner.os == 'macOS' && !cancelled()
