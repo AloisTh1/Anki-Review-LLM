@@ -6,6 +6,7 @@ import os
 import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 
 from aqt import gui_hooks, mw
@@ -384,6 +385,9 @@ def scenario():
         assert arl.config()["prompt"] == kept, arl.config()["prompt"]
     setup.save(arl.ADDON, prompt=default)
 
+    # The usual ports may be busy on this computer, so point them elsewhere.
+    arl.rephrase.OLLAMA = arl.rephrase.LM_STUDIO = "http://127.0.0.1:9/v1"
+
     # A fresh Ollama: one click downloads a model.
     server = ThreadingHTTPServer(("127.0.0.1", 0), NewOllama)
     Thread(target=server.serve_forever, daemon=True).start()
@@ -394,18 +398,34 @@ def scenario():
     yield from shot(w, "download")
     w.main.click()
     yield from wait(lambda: w.main.text() == "Use This Model" and w.main.isVisible(), "ready after the download")
+    yield from wait(lambda: "Original:" in w.text.text() or "qwen3:8b" in w.text.text(), "an example without asking")
 
-    # Nothing installed. The usual ports may be busy on this computer, so point them elsewhere.
-    arl.rephrase.OLLAMA = arl.rephrase.LM_STUDIO = "http://127.0.0.1:9/v1"
+    # Nothing installed.
     setup.save(arl.ADDON, base_url="")
+    command = setup.ollama_command
+    setup.ollama_command = lambda: None
     setup.open_window(arl.ADDON)
     w = setup.window
     yield from wait(lambda: w.main.text() == "Download Ollama", "install page")
     yield from shot(w, "install")
     setup.save(arl.ADDON, base_url=real)
-    w.second.click()
-    yield from wait(lambda: w.main.text() == "Use This Model", "Check Again")
+    yield from wait(lambda: w.main.text() == "Use This Model", "the window notices Ollama by itself")
     w.close()
+
+    # Installed but closed: one click opens it.
+    setup.save(arl.ADDON, base_url="")
+    opened = Path(os.environ["ARL_OUT"]) / "opened"
+    setup.ollama_command = lambda: ["touch", str(opened)]
+    setup.open_window(arl.ADDON)
+    w = setup.window
+    yield from wait(lambda: w.main.text() == "Open Ollama", "open page")
+    yield from shot(w, "open")
+    w.main.click()
+    yield from wait(opened.exists, "Ollama opened")
+    setup.save(arl.ADDON, base_url=real)
+    yield from wait(lambda: w.main.text() == "Use This Model", "ready after opening Ollama")
+    w.close()
+    setup.ollama_command = command
 
     # Ollama stopped: the review goes on with the original question.
     arl.cache().db.execute("delete from rephrased")

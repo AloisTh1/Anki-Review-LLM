@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import platform
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Callable
 
 from aqt import mw
 from aqt.qt import (
-    QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QProgressBar, QPushButton, Qt, QTreeWidget,
+    QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QProgressBar, QPushButton, Qt, QTimer, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, qconnect,
 )
 from aqt.utils import openLink, tooltip
@@ -22,6 +27,13 @@ DOWNLOADS = [
     ("Recommended: 5.2 GB, for a computer with 16 GB of memory", "qwen3:8b"),
     ("Smaller: 3.3 GB, for a computer with 8 GB of memory", "qwen3.5:4b"),
 ]
+INSTALL = {
+    "win32": "1. Click Download Ollama. Your browser opens: download the file for Windows (about 2 GB).\n"
+             "2. Open that file, then click Install.",
+    "darwin": "1. Click Download Ollama. Your browser opens: download the file for macOS.\n"
+              "2. Open that file, drag Ollama into Applications, then open it there.",
+}
+INSTALL_LINUX = "1. Click Download Ollama. Your browser opens a page with a command.\n2. Copy that command into a terminal and run it."
 TEXT_WIDTH = 460
 window: Setup | None = None
 
@@ -66,6 +78,22 @@ def question_fields(notetype: dict) -> list[str]:
         for tag in re.findall(r"{{([^{}]+)}}", template["qfmt"]):
             used.add(tag.split(":")[-1].strip())
     return [f["name"] for f in notetype["flds"] if f["name"] in used]
+
+
+def fast_graphics() -> bool:
+    """An NVIDIA card or an Apple chip. Without one, the processor does the work, and only small models are quick."""
+    return bool(shutil.which("nvidia-smi")) or (sys.platform == "darwin" and platform.machine() == "arm64")
+
+
+def ollama_command() -> list[str] | None:
+    """What opens Ollama when it's installed but closed."""
+    if sys.platform == "win32":
+        app = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama app.exe"
+        return [str(app)] if app.exists() else None
+    if sys.platform == "darwin":
+        return ["open", "-a", "Ollama"] if Path("/Applications/Ollama.app").exists() else None
+    found = shutil.which("ollama")
+    return [found, "serve"] if found else None
 
 
 class Cards(QDialog):
@@ -114,6 +142,12 @@ class Setup(QDialog):
         self.addon = addon
         self.base = ""
         self.closed = False
+        self.downloaded = ""
+        self.waiting = False
+        self.timer = QTimer(self)  # notices Ollama as soon as it runs, without a button to click
+        self.timer.setInterval(3000)
+        self.timer.setSingleShot(True)
+        qconnect(self.timer.timeout, self.check)
         self.setWindowTitle("Reworded Questions")
         self.text = QLabel()
         self.text.setWordWrap(True)
@@ -151,6 +185,7 @@ class Setup(QDialog):
 
     def done(self, result: int) -> None:  # every way of closing a QDialog ends here
         self.closed = True
+        self.timer.stop()
         super().done(result)
 
     def say(self, text: str) -> None:
@@ -170,6 +205,7 @@ class Setup(QDialog):
                 self.choice.addItem(label, value)
         for button, spec in ((self.main, main), (self.second, second)):
             button.setVisible(bool(spec))
+            button.setEnabled(True)
             if spec:
                 button.setText(spec[0])
                 button.action = spec[1]
@@ -180,6 +216,9 @@ class Setup(QDialog):
 
     def look(self) -> None:
         self.page("Looking for a model on this computer…")
+        self.check()
+
+    def check(self) -> None:
         cfg = mw.addonManager.getConfig(self.addon)
         self.run(lambda: rephrase.detect(cfg["base_url"], cfg["api_key"]), self.found)
 
@@ -192,6 +231,10 @@ class Setup(QDialog):
 
     def found(self, future: Any) -> None:
         self.base, models = future.result()
+        if not self.base and self.waiting:  # still no Ollama: leave the page as it is
+            self.timer.start()
+            return
+        self.waiting = not self.base
         if models:
             self.page(
                 "Pick the model that will reword your questions. If you're not sure, keep this one.",
@@ -200,23 +243,38 @@ class Setup(QDialog):
                 [(name, name) for name in models],
             )
             current = mw.addonManager.getConfig(self.addon)["model"]
-            self.choice.setCurrentText(current if current in models else rephrase.pick(models))
+            self.choice.setCurrentText(next((m for m in (self.downloaded, current) if m in models), rephrase.pick(models)))
             self.cards.show()
+            if self.downloaded:  # show that it works, without asking
+                self.downloaded = ""
+                self.try_it()
         elif self.base:
             self.page(
-                "Ollama is running. The last step is to download a model. You only do this once.",
+                "Step 2 of 2: download a model. You only do this once. If you're not sure, keep this one.",
                 ("Download", self.download),
                 None,
                 DOWNLOADS,
             )
         else:
-            self.page(
-                "To reword your questions, this add-on needs Ollama. It's free, and it runs on your computer, "
-                "so your cards stay private.\n\n1. Download Ollama and install it.\n2. Open it.\n3. Come back here and click Check Again.",
-                ("Download Ollama", lambda: openLink("https://ollama.com/download")),
-                ("Check Again", self.look),
-            )
+            if ollama_command():
+                self.page("Ollama is installed, but it isn't running.", ("Open Ollama", self.open_ollama))
+            else:
+                self.page(
+                    "Step 1 of 2: install Ollama. It's free, and it runs on your computer, so your cards stay private.\n\n"
+                    + INSTALL.get(sys.platform, INSTALL_LINUX) + "\n\nLeave this window open: it continues by itself when Ollama is ready.",
+                    ("Download Ollama", lambda: openLink("https://ollama.com/download")),
+                )
+            self.timer.start()
         self.advanced.show()
+
+    def open_ollama(self) -> None:
+        self.main.setEnabled(False)
+        self.say("Opening Ollama. This window continues by itself…")
+        try:
+            subprocess.Popen(ollama_command(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError as e:
+            self.main.setEnabled(True)
+            self.say(f"Ollama didn't open: {e}\n\nOpen it yourself. This window continues by itself.")
 
     def try_it(self) -> None:
         cfg = {**mw.addonManager.getConfig(self.addon), "base_url": self.base, "model": self.choice.currentData()}
@@ -256,6 +314,7 @@ class Setup(QDialog):
             except Exception as e:
                 self.page(f"The download stopped: {e}\n\nIt will resume where it left off.", ("Try Again", self.look))
                 return
+            self.downloaded = model
             self.look()
 
         self.run(lambda: rephrase.pull(self.base, model, progress), done)
