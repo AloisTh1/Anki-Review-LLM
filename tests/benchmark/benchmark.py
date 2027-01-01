@@ -139,7 +139,7 @@ def report(args: argparse.Namespace) -> None:
         for name, wanted in [(g, [g]) for g in table] + [("**All**", table)]:
             row = [[x for x in r["items"] if x["group"] in wanted] for r in runs]
             cells = [f"{s['right']:.0f} / {s['kept']:.0f} / {s['wrong']:.0f}" for s in map(score, row)]
-            print(f"| {NAMES.get(name, name)} | {len({x["question"] for x in row[0]})} | " + " | ".join(cells) + " |")
+            print(f"| {NAMES.get(name, name)} | {len({(x["group"], x["question"]) for x in row[0]})} | " + " | ".join(cells) + " |")
 
 
 def speed(args: argparse.Namespace) -> None:
