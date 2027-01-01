@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v1.8.0 (2027-01-01)
+
+### Features
+
+- Read what each release added and fixed, and keep Show Original Question in the menu
+  ([#13](https://github.com/AloisTh1/AnkiReword/pull/13),
+  [`94b8f00`](https://github.com/AloisTh1/AnkiReword/commit/94b8f00a654a211d3d81dc95745a731e6a0afbf2))
+
+
 ## v1.7.0 (2027-01-01)
 
 ### Features
