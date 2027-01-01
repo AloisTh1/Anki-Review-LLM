@@ -27,6 +27,18 @@ DOWNLOADS = [
     ("Recommended: 5.2 GB, for a computer with 16 GB of memory", "qwen3:8b"),
     ("Smaller: 3.3 GB, for a computer with 8 GB of memory", "qwen3.5:4b"),
 ]
+WELCOME = """When you review a card, AnkiReword asks the same question in other words. You learn the answer, not the look of the sentence.
+
+Your card:  Why does the sky look blue during the day?
+You see:  What makes the sky appear blue in the daytime?
+
+An AI writes the new question. It's like ChatGPT, but it runs on your computer: it's free, and your cards stay with you.
+
+This needs two things, and the next steps help you get them:
+•  Ollama, a free app that runs AI on your computer.
+•  An AI model, the file that does the writing: 3 to 5 GB, downloaded once.
+
+Your cards are never changed. The AI can get a question wrong: right-click it to see your original."""
 INSTALL = {
     "win32": "1. Click Download Ollama. Your browser opens: download the file for Windows (about 2 GB).\n"
              "2. Open that file, then click Install.",
@@ -149,6 +161,8 @@ class Setup(QDialog):
         self.timer.setSingleShot(True)
         qconnect(self.timer.timeout, self.check)
         self.setWindowTitle("Reworded Questions")
+        self.heading = QLabel()
+        self.heading.setStyleSheet("font-size: 16px; font-weight: bold")
         self.text = QLabel()
         self.text.setWordWrap(True)
         self.text.setFixedWidth(TEXT_WIDTH)
@@ -166,22 +180,25 @@ class Setup(QDialog):
         self.advanced = QPushButton("Advanced…")
         self.advanced.setAutoDefault(False)
         qconnect(self.advanced.clicked, self.open_advanced)
-        whats_new = QPushButton("What's New")
-        whats_new.setAutoDefault(False)
+        self.whats_new = QPushButton("What's New")
+        self.whats_new.setAutoDefault(False)
         changelog = Path(__file__).with_name("CHANGELOG.md")
-        qconnect(whats_new.clicked, lambda: show_news(self, "AnkiReword", changelog.read_text(encoding="utf-8")))
+        qconnect(self.whats_new.clicked, lambda: show_news(self, "AnkiReword", changelog.read_text(encoding="utf-8")))
         buttons = QHBoxLayout()
         buttons.addWidget(self.cards)
         buttons.addWidget(self.advanced)
-        buttons.addWidget(whats_new)
+        buttons.addWidget(self.whats_new)
         buttons.addStretch()
         buttons.addWidget(self.second)
         buttons.addWidget(self.main)
         layout = QVBoxLayout(self)
-        for w in (self.text, self.choice, self.bar):
+        for w in (self.heading, self.text, self.choice, self.bar):
             layout.addWidget(w)
         layout.addLayout(buttons)
-        self.look()
+        if mw.addonManager.getConfig(addon)["model"]:
+            self.look()
+        else:
+            self.page("Your questions, in new words", WELCOME, ("Get Started", self.look), ("Not Now", self.reject))
 
     def done(self, result: int) -> None:  # every way of closing a QDialog ends here
         self.closed = True
@@ -193,10 +210,12 @@ class Setup(QDialog):
         self.text.setFixedHeight(self.text.heightForWidth(TEXT_WIDTH))  # or Qt cuts wrapped lines
         self.adjustSize()
 
-    def page(self, text: str, main: tuple | None = None, second: tuple | None = None, choices: list | None = None) -> None:
+    def page(self, heading: str, text: str, main: tuple | None = None, second: tuple | None = None, choices: list | None = None) -> None:
         self.bar.hide()
         self.cards.hide()
         self.advanced.hide()
+        self.whats_new.hide()
+        self.heading.setText(heading)
         self.choice.setVisible(bool(choices))
         self.choice.setEnabled(True)
         if choices:
@@ -215,7 +234,7 @@ class Setup(QDialog):
         in_background(task, lambda future: None if self.closed else done(future))
 
     def look(self) -> None:
-        self.page("Looking for a model on this computer…")
+        self.page("One moment", "Looking for an AI model on this computer…")
         self.check()
 
     def check(self) -> None:
@@ -237,7 +256,8 @@ class Setup(QDialog):
         self.waiting = not self.base
         if models:
             self.page(
-                "Pick the model that will reword your questions. If you're not sure, keep this one.",
+                "Choose your AI model",
+                "These are the AI models on your computer. The one you pick will reword your questions. If you're not sure, keep this one.",
                 ("Use This Model", self.use),
                 ("Try It", self.try_it),
                 [(name, name) for name in models],
@@ -250,22 +270,26 @@ class Setup(QDialog):
                 self.try_it()
         elif self.base:
             self.page(
-                "Step 2 of 2: download a model. You only do this once. If you're not sure, keep this one.",
+                "Step 2 of 2: download the AI model",
+                "This is the file that writes the new questions. It's big, but you only download it once, and then it works without internet. "
+                "If you're not sure, keep this one.",
                 ("Download", self.download),
                 None,
                 DOWNLOADS,
             )
         else:
             if ollama_command():
-                self.page("Ollama is installed, but it isn't running.", ("Open Ollama", self.open_ollama))
+                self.page("Step 1 of 2: open Ollama", "Ollama is the app that runs AI on your computer. You already have it, but it's closed.", ("Open Ollama", self.open_ollama))
             else:
                 self.page(
-                    "Step 1 of 2: install Ollama. It's free, and it runs on your computer, so your cards stay private.\n\n"
+                    "Step 1 of 2: install Ollama",
+                    "Ollama is the free app that runs AI on your computer.\n\n"
                     + INSTALL.get(sys.platform, INSTALL_LINUX) + "\n\nLeave this window open: it continues by itself when Ollama is ready.",
                     ("Download Ollama", lambda: openLink("https://ollama.com/download")),
                 )
             self.timer.start()
         self.advanced.show()
+        self.whats_new.show()
 
     def open_ollama(self) -> None:
         self.main.setEnabled(False)
@@ -298,7 +322,7 @@ class Setup(QDialog):
 
     def download(self) -> None:
         model = self.choice.currentData()
-        self.page(f"Downloading {model}. You can keep using Anki, but leave this window open.", None, ("Cancel", self.reject))
+        self.page("Downloading the AI model", f"{model} is on its way. You can keep using Anki, but leave this window open.", None, ("Cancel", self.reject))
         self.bar.setRange(0, 0)
         self.bar.show()
         self.adjustSize()
@@ -312,7 +336,7 @@ class Setup(QDialog):
             try:
                 future.result()
             except Exception as e:
-                self.page(f"The download stopped: {e}\n\nIt will resume where it left off.", ("Try Again", self.look))
+                self.page("The download stopped", f"{e}\n\nIt will resume where it left off.", ("Try Again", self.look))
                 return
             self.downloaded = model
             self.look()

@@ -123,6 +123,7 @@ def other_server(arl):
     # The server and its key are typed in Advanced, which then lists its models.
     arl.setup.open_window(arl.ADDON)
     w = arl.setup.window
+    w.main.click()
     yield from wait(lambda: w.advanced.isVisible(), "Advanced without a model")
     w.advanced.click()
     adv = w.findChild(importlib.import_module("anki_review_llm.advanced").Advanced)
@@ -268,6 +269,9 @@ def scenario():
     # The window opens by itself after the installation, and lists the models it found.
     w = setup.window
     assert w and w.isVisible(), "no window at first start"
+    assert "An AI writes the new question" in w.text.text() and not w.advanced.isVisible()
+    yield from shot(w, "welcome")
+    w.main.click()
     yield from wait(lambda: w.main.text() == "Use This Model" and w.choice.count(), "models listed")
     next(b for b in w.findChildren(QPushButton) if b.text() == "What's New").click()
     yield from pause(0.3)
@@ -394,6 +398,7 @@ def scenario():
     setup.save(arl.ADDON, base_url=f"http://127.0.0.1:{server.server_port}/v1", model="")
     setup.open_window(arl.ADDON)
     w = setup.window
+    w.main.click()
     yield from wait(lambda: w.main.text() == "Download" and w.main.isVisible(), "download page")
     yield from shot(w, "download")
     w.main.click()
@@ -406,6 +411,7 @@ def scenario():
     setup.ollama_command = lambda: None
     setup.open_window(arl.ADDON)
     w = setup.window
+    w.main.click()
     yield from wait(lambda: w.main.text() == "Download Ollama", "install page")
     yield from shot(w, "install")
     setup.save(arl.ADDON, base_url=real)
@@ -418,6 +424,7 @@ def scenario():
     setup.ollama_command = lambda: ["touch", str(opened)]
     setup.open_window(arl.ADDON)
     w = setup.window
+    w.main.click()
     yield from wait(lambda: w.main.text() == "Open Ollama", "open page")
     yield from shot(w, "open")
     w.main.click()
