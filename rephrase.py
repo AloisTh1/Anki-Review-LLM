@@ -9,10 +9,10 @@ import re
 import sqlite3
 import urllib.error
 import urllib.request
+from contextlib import closing
 from typing import Callable
 
 OLLAMA = "http://localhost:11434/v1"
-LM_STUDIO = "http://localhost:1234/v1"
 
 # What the LLM must give back untouched: code, lists, tables, furigana, whole <script>/<style> blocks and "Q." labels, HTML tags, MathJax, [cloze]/[bracketed] placeholders.
 TOKEN = r"<pre\b.*?</pre>|<code\b.*?</code>|<table\b.*</table>|<ul\b.*</ul>|<ol\b.*</ol>|<ruby\b.*?</ruby>|<script\b.*?</script>|<style\b.*?</style>|<span class=\"qa\">[^<]*</span>|<[^>]+>|\\\(.*?\\\)|\\\[.*?\\\]|\[[^\]<]*\]"
@@ -167,7 +167,7 @@ def list_models(base: str, key: str = "") -> dict[str, int]:
     """Usable models at an OpenAI-compatible address, with their size in bytes when the server gives it."""
     try:
         models = get_json(base.removesuffix("/v1") + "/api/tags", key)["models"]
-    except (OSError, ValueError, KeyError):  # not Ollama
+    except (urllib.error.HTTPError, ValueError, KeyError):  # not Ollama; no answer at all takes seconds on Windows, so no second try
         return {m["id"]: 0 for m in get_json(base + "/models", key)["data"] if "embed" not in m["id"]}
     return {
         m["name"]: m["size"]
@@ -180,15 +180,14 @@ def list_models(base: str, key: str = "") -> dict[str, int]:
 def detect(configured: str = "", key: str = "") -> tuple[str, dict[str, int]]:
     """(address, models). Models are empty if Ollama has none yet; the address is empty if nothing runs."""
     empty, configured = "", configured.rstrip("/")
-    for base in dict.fromkeys(filter(None, (configured, OLLAMA, LM_STUDIO))):
+    for base in dict.fromkeys(filter(None, (configured, OLLAMA))):
         try:
             models = list_models(base, key if base == configured else "")
         except (OSError, ValueError, KeyError, TypeError):
             continue
         if models:
             return base, models
-        if base != LM_STUDIO:
-            empty = empty or base
+        empty = empty or base
     return empty, {}
 
 
@@ -230,17 +229,20 @@ class Cache:
 
     def __init__(self, path: str):
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        self.db = sqlite3.connect(path)
-        self.db.execute(
-            "create table if not exists rephrased (card_id integer primary key, src text, text text)"
-        )
+        self.path = path
+        self.run("create table if not exists rephrased (card_id integer primary key, src text, text text)")
+
+    def run(self, sql: str, args: tuple = ()) -> tuple | None:
+        # Closed every time: on Windows, Anki can't update or delete an add-on that keeps a file open.
+        with closing(sqlite3.connect(self.path)) as db, db:
+            return db.execute(sql, args).fetchone()
 
     def get(self, card_id: int, src: str) -> str | None:
-        row = self.db.execute(
-            "select text from rephrased where card_id=? and src=?", (card_id, src)
-        ).fetchone()
+        row = self.run("select text from rephrased where card_id=? and src=?", (card_id, src))
         return row[0] if row else None
 
+    def drop(self, card_id: int) -> None:
+        self.run("delete from rephrased where card_id=?", (card_id,))
+
     def put(self, card_id: int, src: str, text: str) -> None:
-        self.db.execute("replace into rephrased values (?,?,?)", (card_id, src, text))
-        self.db.commit()
+        self.run("replace into rephrased values (?,?,?)", (card_id, src, text))

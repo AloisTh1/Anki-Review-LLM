@@ -14,7 +14,7 @@ printf '{"config": {"base_url": "%s"}}' "$1" > "$addon/meta.json"
 cp "$repo/tests/e2e_driver.py" "$base/addons21/arl_e2e/__init__.py"
 cp -r "$repo/tests/personas.py" "$repo/tests/dataset" "$base/addons21/arl_e2e/"
 # A fresh profile would stop on the language dialog.
-"$(head -1 "$(command -v anki)" | cut -c3-)" - "$base" <<'PY'
+"${ARL_PYTHON:-$(head -1 "$(command -v anki)" | cut -c3-)}" - "$base" <<'PY'
 import sys
 from pathlib import Path
 from aqt.profiles import ProfileManager
@@ -24,5 +24,5 @@ pm.setLang("en_US")
 pm.create("Test")
 PY
 # Older versions of Anki tell instances apart by the user name.
-LOGNAME="arl-e2e-$$" ANKI_SINGLE_INSTANCE_KEY="arl-e2e-$$" QT_QPA_PLATFORM=offscreen PYTHONUNBUFFERED=1 \
-  timeout 300 anki -b "$base" -p Test
+LOGNAME="arl-e2e-$$" ANKI_SINGLE_INSTANCE_KEY="arl-e2e-$$" QT_QPA_PLATFORM="${QT_QPA_PLATFORM-offscreen}" PYTHONUNBUFFERED=1 \
+  ${ARL_TIMEOUT-timeout 300} anki -b "$base" -p Test

@@ -11,7 +11,7 @@ from aqt.qt import QAction, QTimer, qconnect
 from aqt.theme import theme_manager
 from aqt.utils import tooltip
 
-from . import rephrase, setup
+from . import rephrase, setup, update
 
 ADDON = mw.addonManager.addonFromModule(__name__)
 DB_PATH = os.path.join(os.path.dirname(__file__), "user_files", "cache.db")
@@ -20,6 +20,7 @@ WAITING = '<span style="opacity: .6">The model is rewording this question…</sp
 pending: set[int] = set()
 waiting: Any = None  # the card on screen whose question is hidden until its wording arrives
 reworded: Any = None  # the card on screen that shows a wording
+last: tuple[Any, str, list] | None = None  # the last card shown with a wording, its digest and that wording
 show_original = False
 _db: rephrase.Cache | None = None
 warned = False
@@ -102,6 +103,16 @@ def redraw(card: Any, original: bool) -> None:
     r.web.eval(f"_showQuestion({json.dumps(q)}, {json.dumps(a)}, '{body_class}');")
 
 
+def reword_again(card: Any) -> None:
+    """Throw this wording away, for the one prepared for next time or a new one."""
+    global last
+    digest, wordings = last[1:]
+    if card.id in pending or cache().get(card.id, digest) == json.dumps(wordings):
+        cache().drop(card.id)
+    last = None
+    redraw(card, False)
+
+
 def active() -> bool:
     cfg = config()
     return bool(cfg["enabled"] and cfg["model"])
@@ -119,7 +130,7 @@ def prepare_ahead() -> None:
 
 
 def on_card_will_show(text: str, card: Any, kind: str) -> str:
-    global waiting, reworded
+    global waiting, reworded, last
     if kind != "reviewQuestion" or show_original or not active():
         return text
     waiting = reworded = None
@@ -127,17 +138,21 @@ def on_card_will_show(text: str, card: Any, kind: str) -> str:
     parts = questions(card, cfg)
     if not any(part in text for part in parts):
         return text
-    stored = cache().get(card.id, rephrase.digest(parts, cfg))
-    prepare(card.id, parts)  # for now if there is none yet, or a different one for next time
-    if stored:
+    digest = rephrase.digest(parts, cfg)
+    if last and last[0] is card and last[1] == digest:  # drawn again: the same wording, the stored one is for next time
+        wordings = last[2]
+    elif stored := cache().get(card.id, digest):
         wordings = json.loads(stored)
+        last = (card, digest, wordings)
+        prepare(card.id, parts)  # a different one for next time
     else:
+        prepare(card.id, parts)
         waiting = card
         QTimer.singleShot(cfg["wait_s"] * 1000, lambda: reveal(card, True))
         wordings = [WAITING] + [" "] * (len(parts) - 1)
     for part, wording in zip(parts, wordings):
         text = text.replace(part, wording or part)
-    if stored and any(wordings):
+    if not waiting and any(wordings):
         reworded = card
     return text
 
@@ -156,9 +171,14 @@ def on_context_menu(web: Any, menu: Any) -> None:
     r = mw.reviewer
     card = r.card
     if web is r.web and mw.state == "review" and card and active():
-        entry = menu.addAction("Show Original Question")
-        entry.setEnabled(r.state == "question" and card is reworded)  # greyed out when the original is on screen
-        qconnect(entry.triggered, lambda: redraw(card, True))
+        has_wording = r.state == "question" and last is not None and last[0] is card and any(last[2])
+        back = has_wording and card is not reworded
+        entry = menu.addAction("Show Reworded Question" if back else "Show Original Question")
+        entry.setEnabled(has_wording)
+        qconnect(entry.triggered, lambda: redraw(card, not back))
+        again = menu.addAction("Reword Again")
+        again.setEnabled(has_wording)
+        qconnect(again.triggered, lambda: reword_again(card))
 
 
 action = QAction("Reworded Questions…", mw)
@@ -169,3 +189,4 @@ gui_hooks.reviewer_did_show_question.append(on_question)
 gui_hooks.webview_will_show_context_menu.append(on_context_menu)
 gui_hooks.state_did_change.append(on_state)
 gui_hooks.profile_did_open.append(lambda: setup.on_start(ADDON))
+gui_hooks.profile_did_open.append(lambda: update.check("AnkiReword", ADDON, "AnkiReword"))

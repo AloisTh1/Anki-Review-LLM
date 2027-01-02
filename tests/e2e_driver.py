@@ -1,18 +1,22 @@
 """Drives a real, throwaway Anki. Started by tests/e2e.sh, never installed."""
 
+import hashlib
 import importlib
 import json
 import os
 import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 
 from aqt import gui_hooks, mw
-from aqt.qt import QDialog, QMenu, QPushButton, QTextBrowser, QTimer
+from aqt.qt import QDialog, QMenu, QMessageBox, QPushButton, QSize, QTextBrowser, QTimer
 from aqt.sound import av_player
 
 OUT = os.environ["ARL_OUT"]
+start_check = importlib.import_module("anki_review_llm").update.check
+importlib.import_module("anki_review_llm").update.check = lambda *_: None  # no question at startup
 TEXT_JS = "document.getElementById('qa').innerText"
 CARDS = [
     ("What is the difference between a <b>push</b> and a pull subscription in Pub/Sub?",
@@ -112,21 +116,46 @@ def show(kind, text):
     return n
 
 
+def updates(arl):
+    """GitHub has a newer version: one click installs it, unless the file was changed."""
+    update = arl.update
+    package = Path(os.environ["ARL_PACKAGE"]).read_bytes()
+    release = {"tag_name": "v99.0.0", "assets": [{"name": "a.ankiaddon", "browser_download_url": "file", "digest": "sha256:0"}]}
+    update.get = lambda url: package if url == "file" else json.dumps(release).encode()
+    warnings = []
+    update.showWarning = warnings.append
+    marker = Path(mw.addonManager.addonsFolder(arl.ADDON)) / "old.txt"
+    marker.write_text("")
+    box = lambda: next((w for w in mw.app.topLevelWidgets() if isinstance(w, QMessageBox) and w.isVisible()), None)
+    for digest in ("0", hashlib.sha256(package).hexdigest()):
+        release["assets"][0]["digest"] = "sha256:" + digest
+        start_check("AnkiReword", arl.ADDON, "AnkiReword")
+        yield from wait(box, "the update")
+        assert "99.0.0 is available" in box().text(), box().text()
+        yield from shot(box(), "update")
+        box().buttons()[0].click()
+        yield from wait(lambda: warnings if digest == "0" else not marker.exists(), "the installation")
+        assert len(warnings) == 1 and marker.exists() == (digest == "0"), warnings
+    release["tag_name"] = "v1.0.0"
+    start_check("AnkiReword", arl.ADDON, "AnkiReword")
+    yield from pause(1)
+    assert not box(), "an older version was offered"
+
+
 def other_server(arl):
-    """What the README promises, with a server whose replies are known."""
+    """What the README promises, with a model whose replies are known."""
     text = TEXT_JS
     server = ThreadingHTTPServer(("127.0.0.1", 0), OtherServer)
     Thread(target=server.serve_forever, daemon=True).start()
-    arl.setup.save(arl.ADDON, base_url=f"http://127.0.0.1:{server.server_port}/v1", model="", api_key="")
+    arl.setup.save(arl.ADDON, base_url=f"http://127.0.0.1:{server.server_port}/v1", model="", api_key="secret")
 
-    # The server and its key are typed in Advanced, which then lists its models.
+    # A server and a key from an older version still work.
     arl.setup.open_window(arl.ADDON)
     w = arl.setup.window
-    yield from wait(lambda: w.advanced.isVisible(), "Advanced without a model")
+    w.main.click()
+    yield from wait(lambda: w.choice.currentText() == "other-model" and w.advanced.isVisible(), "the other server's model")
     w.advanced.click()
     adv = w.findChild(importlib.import_module("anki_review_llm.advanced").Advanced)
-    adv.api_key.setText("secret")
-    adv.api_key.editingFinished.emit()
     yield from wait(lambda: adv.model.findText("other-model") >= 0, "models of the other server")
     adv.model.setCurrentText("other-model")
     adv.temperature.setValue(1.2)
@@ -159,6 +188,11 @@ def other_server(arl):
     yield from wait(lambda: not arl.pending, "next wording")
     mw.reviewer._redraw_current_card()
     yield from pause(0.6)
+    assert (yield from js(text)) == shown, "the wording must not change under your eyes"
+    mw.reviewer.card = mw.col.get_card(mw.reviewer.card.id)  # what Anki does at each review
+    mw.reviewer.card.start_timer()
+    mw.reviewer._redraw_current_card()
+    yield from pause(0.6)
     again = yield from js(text)
     assert again.startswith("Wording ") and again != shown, (shown, again)
 
@@ -166,19 +200,39 @@ def other_server(arl):
     def entries(web):
         menu = QMenu()
         gui_hooks.webview_will_show_context_menu(web, menu)
-        return menu, [a for a in menu.actions() if a.text() == "Show Original Question"]
+        return menu, menu.actions()
 
     assert (yield from js("document.getElementById('arl-bar') === null"))
     assert not entries(mw.toolbar.web)[1], "only in the review"
     menu, found = entries(mw.reviewer.web)
-    assert found[0].isEnabled()
+    assert found[0].isEnabled() and found[0].text() == "Show Original Question"
     found[0].trigger()
     yield from pause(0.6)
     shown = yield from js(text)
     assert "Where is the mitral valve located?" in shown and "Wording" not in shown, shown
     menu, found = entries(mw.reviewer.web)
-    assert not found[0].isEnabled(), "the original is already there"
     yield from shot(mw, "original")
+    yield from wait(lambda: not arl.pending, "wording for the next review")
+    assert found[0].isEnabled() and found[0].text() == "Show Reworded Question"
+    found[0].trigger()
+    yield from pause(0.6)
+    assert (yield from js(text)) == again, "the same wording must come back"
+    menu, found = entries(mw.reviewer.web)
+    assert found[0].text() == "Show Original Question"
+
+    # A bad wording: another one, whether it's prepared or not.
+    for ready in (True, False):
+        before = yield from js(text)
+        menu, found = entries(mw.reviewer.web)
+        assert found[1].text() == "Reword Again" and found[1].isEnabled()
+        if not ready:
+            arl.cache().put(mw.reviewer.card.id, arl.last[1], json.dumps(arl.last[2]))
+        found[1].trigger()
+        yield from wait(lambda: arl.waiting is None, "another wording")
+        yield from pause(0.6)
+        shown = yield from js(text)
+        assert shown.startswith("Wording ") and shown != before, (before, shown)
+        yield from wait(lambda: not arl.pending, "wording after Reword Again")
 
     # An edited card never shows a wording of its old text.
     yield from wait(lambda: not arl.pending, "wording prepared before the edit")
@@ -202,6 +256,7 @@ def other_server(arl):
         assert (yield from js(text)).strip() == kept
         menu, found = entries(mw.reviewer.web)
         assert not found[0].isEnabled(), "nothing to show for " + kept
+        assert not found[1].isEnabled(), "nothing to throw away for " + kept
         assert not any(kept in question for question in OtherServer.received), OtherServer.received
 
     # Unless statements are allowed.
@@ -245,10 +300,9 @@ def other_server(arl):
 
     # Updating the add-on keeps the settings and the wordings.
     before = arl.config()
-    result = mw.addonManager.install(os.environ["ARL_PACKAGE"])
-    assert not hasattr(result, "errmsg"), result
+    yield from updates(arl)
     assert arl.config() == before and before["wait_s"] == 3 and not before["enabled"]
-    kept = arl.rephrase.Cache(arl.DB_PATH).db.execute("select count(*) from rephrased").fetchone()[0]
+    kept = arl.cache().run("select count(*) from rephrased")[0]
     assert kept, "the update lost the wordings"
 
 
@@ -267,6 +321,22 @@ def scenario():
     # The window opens by itself after the installation, and lists the models it found.
     w = setup.window
     assert w and w.isVisible(), "no window at first start"
+    assert "The rewording is done by an AI model" in w.text.text() and not w.advanced.isVisible()
+    yield from shot(w, "welcome")
+
+    # Not Now: it comes back at the next start, unless the box is checked.
+    w.second.click()
+    setup.on_start(arl.ADDON)
+    assert setup.window is not w and setup.window.isVisible(), "the welcome page must come back"
+    w = setup.window
+    w.skip.click()
+    w.second.click()
+    setup.on_start(arl.ADDON)
+    assert setup.window is w and not w.isVisible(), "the box was checked"
+    setup.open_window(arl.ADDON)
+    w = setup.window
+    assert not w.skip.isVisible(), "the menu goes straight to the setup"
+    setup.save(arl.ADDON, setup_shown=False)
     yield from wait(lambda: w.main.text() == "Use This Model" and w.choice.count(), "models listed")
     next(b for b in w.findChildren(QPushButton) if b.text() == "What's New").click()
     yield from pause(0.3)
@@ -276,18 +346,22 @@ def scenario():
     news.close()
     w.choice.setCurrentText(os.environ["ARL_MODEL"])
     assert w.choice.currentText() == os.environ["ARL_MODEL"]
+    handle = w.windowHandle()  # Wayland can apply the last page's height late
+    handle.setMinimumSize(QSize(0, 0))
+    handle.resize(w.width(), 197)
+    yield from wait(lambda: w.height() == w.sizeHint().height(), "the height of this page")
     yield from shot(w, "ready")
     w.second.click()
-    yield from wait(lambda: "Reworded:" in w.text.text(), "example")
-    print(w.text.text().replace("\n", " "))
-    assert "unusable" not in w.text.text()
+    yield from wait(lambda: w.example.isVisible() or "unusable" in w.text.text(), "example")
+    print(w.example.before.text(), "->", w.example.after.text())
+    assert w.example.isVisible(), w.text.text()
     yield from shot(w, "try")
     w.main.click()
     assert arl.config()["model"] == os.environ["ARL_MODEL"] and not w.isVisible()
 
     # The deck page prepares the first cards, so the very first question is already reworded.
     mw.moveToState("overview")
-    yield from wait(lambda: arl.cache().db.execute("select count(*) from rephrased").fetchone()[0] == 3, "3 wordings")
+    yield from wait(lambda: arl.cache().run("select count(*) from rephrased")[0] == 3, "3 wordings")
     mw.moveToState("review")
     yield from pause(2)
     text = TEXT_JS
@@ -384,31 +458,61 @@ def scenario():
         assert arl.config()["prompt"] == kept, arl.config()["prompt"]
     setup.save(arl.ADDON, prompt=default)
 
+    # The usual ports may be busy on this computer, so point them elsewhere.
+    arl.rephrase.OLLAMA = "http://127.0.0.1:9/v1"
+
     # A fresh Ollama: one click downloads a model.
     server = ThreadingHTTPServer(("127.0.0.1", 0), NewOllama)
     Thread(target=server.serve_forever, daemon=True).start()
     setup.save(arl.ADDON, base_url=f"http://127.0.0.1:{server.server_port}/v1", model="")
-    setup.open_window(arl.ADDON)
-    w = setup.window
-    yield from wait(lambda: w.main.text() == "Download" and w.main.isVisible(), "download page")
-    yield from shot(w, "download")
+    for card, best, where, name in (
+        (None, "gemma3:4b", "on your processor", "download-cpu"),
+        (("NVIDIA GeForce RTX 3080", 10.0), "qwen3:8b", "on your graphics card (NVIDIA", "download"),
+    ):
+        setup.graphics = lambda card=card: card
+        setup.open_window(arl.ADDON)
+        w = setup.window
+        w.main.click()
+        yield from wait(lambda: w.main.text() == "Download" and w.main.isVisible(), "download page")
+        assert w.table.currentItem().text(0) == best + " (recommended)" and where in w.text.text(), w.text.text()
+        assert w.slow.isVisible()
+        yield from shot(w, name)
     w.main.click()
     yield from wait(lambda: w.main.text() == "Use This Model" and w.main.isVisible(), "ready after the download")
+    yield from wait(lambda: w.example.isVisible() or "qwen3:8b" in w.text.text(), "an example without asking")
 
-    # Nothing installed. The usual ports may be busy on this computer, so point them elsewhere.
-    arl.rephrase.OLLAMA = arl.rephrase.LM_STUDIO = "http://127.0.0.1:9/v1"
+    # Nothing installed.
     setup.save(arl.ADDON, base_url="")
+    command = setup.ollama_command
+    setup.ollama_command = lambda: None
     setup.open_window(arl.ADDON)
     w = setup.window
+    w.main.click()
     yield from wait(lambda: w.main.text() == "Download Ollama", "install page")
     yield from shot(w, "install")
+    assert w.height() < 380, "the window must shrink after the welcome page"
     setup.save(arl.ADDON, base_url=real)
-    w.second.click()
-    yield from wait(lambda: w.main.text() == "Use This Model", "Check Again")
+    yield from wait(lambda: w.main.text() == "Use This Model", "the window notices Ollama by itself")
     w.close()
 
+    # Installed but closed: one click opens it.
+    setup.save(arl.ADDON, base_url="")
+    opened = Path(os.environ["ARL_OUT"]) / "opened"
+    setup.ollama_command = lambda: ["touch", str(opened)]
+    setup.open_window(arl.ADDON)
+    w = setup.window
+    w.main.click()
+    yield from wait(lambda: w.main.text() == "Open Ollama", "open page")
+    yield from shot(w, "open")
+    w.main.click()
+    yield from wait(opened.exists, "Ollama opened")
+    setup.save(arl.ADDON, base_url=real)
+    yield from wait(lambda: w.main.text() == "Use This Model", "ready after opening Ollama")
+    w.close()
+    setup.ollama_command = command
+
     # Ollama stopped: the review goes on with the original question.
-    arl.cache().db.execute("delete from rephrased")
+    arl.cache().run("delete from rephrased")
     setup.save(arl.ADDON, base_url="http://127.0.0.1:9/v1", model="x")
     n = col.new_note(col.models.by_name("Basic"))
     n["Front"], n["Back"] = "What does idempotent mean here?", "Same result every time"

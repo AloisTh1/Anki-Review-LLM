@@ -27,3 +27,94 @@ jobs:
 
       - name: Build the package
         run: sh build.sh
+
+  anki:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Anki
+        run: pip install "aqt[qt6]==26.11"
+
+      - name: Install what Qt needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy libegl1 libgl1 libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libxkbcommon0 libxkbfile1 libasound2t64 libfontconfig1 libdbus-1-3
+
+      - name: Review in a real Anki
+        env:
+          ARL_PYTHON: python
+          ARL_TIMEOUT: ""
+          ARL_OUT: ${{ github.workspace }}/shots
+          # Windows and macOS have a screen, so the windows are drawn for real.
+          QT_QPA_PLATFORM: ${{ runner.os == 'Linux' && 'offscreen' || runner.os == 'Windows' && 'windows' || 'cocoa' }}
+        run: |
+          mkdir -p shots
+          python tests/fake_llm.py &
+          sleep 2
+          # On macOS, Anki sometimes fails to load its own page on these machines: one more try there.
+          sh tests/e2e.sh http://127.0.0.1:11498/v1 fake-model ||
+            { [ "$RUNNER_OS" = macOS ] && sh tests/e2e.sh http://127.0.0.1:11498/v1 fake-model; }
+        timeout-minutes: 12
+
+      - name: Install Ollama on Windows
+        if: runner.os == 'Windows' && !cancelled()
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile OllamaSetup.exe
+          # -Wait would also wait for Ollama itself, which the installer opens.
+          $setup = Start-Process .\OllamaSetup.exe -ArgumentList "/VERYSILENT","/NORESTART" -PassThru
+          $setup.WaitForExit()
+          Get-Process *ollama* | Stop-Process -Force
+        timeout-minutes: 8
+
+      - name: Install Ollama on macOS
+        if: runner.os == 'macOS' && !cancelled()
+        run: |
+          brew install --cask ollama-app
+          # Nobody is there to answer "downloaded from the Internet, open it?"
+          xattr -dr com.apple.quarantine /Applications/Ollama.app
+          # The first launch asks for a password, and nobody is there either. The next ones don't.
+          open /Applications/Ollama.app; sleep 15; pkill -f Ollama.app || true; sleep 3
+
+      - name: Open Ollama from the setup
+        if: runner.os != 'Linux' && !cancelled()
+        run: python tests/ollama_opens.py
+
+      - name: Show why Ollama didn't open
+        if: runner.os == 'macOS' && failure()
+        run: |
+          sw_vers
+          open -a Ollama; echo "open: $?"; sleep 5
+          ps ax | grep -i ollama || true
+          (/Applications/Ollama.app/Contents/MacOS/Ollama & P=$!; sleep 15; kill $P) 2>&1 | tail -n 30 || true
+          ls ~/Library/Logs/DiagnosticReports | tail -n 5 || true
+          screencapture -x shots/mac-screen.png || true
+          tail -n 40 ~/.ollama/logs/*.log || true
+
+      - name: Show why Ollama didn't open on Windows
+        if: runner.os == 'Windows' && failure()
+        shell: pwsh
+        run: |
+          Get-Process *ollama* | Format-Table Id, Path
+          Get-ChildItem $env:LOCALAPPDATA\Ollama, $env:LOCALAPPDATA\Programs\Ollama -ErrorAction SilentlyContinue | Format-Table Name, Length
+          Get-Content $env:LOCALAPPDATA\Ollama\*.log -Tail 40 -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-of-${{ matrix.os }}
+          path: shots

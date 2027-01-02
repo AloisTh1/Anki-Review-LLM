@@ -10,14 +10,14 @@ from anki.utils import html_to_text_line
 from aqt import mw
 from aqt.qt import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QPlainTextEdit, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, qconnect,
+    QPlainTextEdit, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, qconnect,
 )
 from aqt.utils import tooltip
 
 from . import rephrase, setup
 
 SAMPLE = 5
-THINKING = [("Off (faster)", "none"), ("Decided by the server", ""), ("Low", "low"), ("Medium", "medium"), ("High", "high")]
+THINKING = [("Off (faster)", "none"), ("Decided by the model", ""), ("Low", "low"), ("Medium", "medium"), ("High", "high")]
 
 
 def spin(low: int, high: int, value: int, suffix: str) -> QSpinBox:
@@ -41,11 +41,6 @@ class Advanced(QDialog):
 
         self.enabled = QCheckBox("Reword my questions")
         self.enabled.setChecked(cfg["enabled"])
-        self.base_url = QLineEdit(cfg["base_url"])
-        self.base_url.setPlaceholderText(rephrase.OLLAMA)
-        self.api_key = QLineEdit(cfg["api_key"])
-        self.api_key.setEchoMode(QLineEdit.EchoMode.Password)
-        self.api_key.setPlaceholderText("Only if your server asks for one. Anki stores it unencrypted.")
         self.model = QComboBox()
         self.model.setEditable(True)
         self.model.setEditText(cfg["model"])
@@ -65,10 +60,11 @@ class Advanced(QDialog):
         self.statements.setToolTip("The model can't tell what these cards ask for, and may give the answer away.")
         self.statements.setChecked(cfg["statements"])
         form = QFormLayout()
+        # macOS keeps fields at their smallest size, which cuts the name of the model.
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         form.addRow(self.enabled)
         for label, widget in (
-            ("Server address", self.base_url), ("API key", self.api_key), ("Model", self.model),
-            ("Temperature", self.temperature), ("Thinking", self.thinking),
+            ("Model", self.model), ("Temperature", self.temperature), ("Thinking", self.thinking),
             ("Show the original after", self.wait), ("Drop a request after", self.timeout),
             ("Skip questions under", self.min_words),
         ):
@@ -122,8 +118,6 @@ class Advanced(QDialog):
         layout.addWidget(self.status)
         layout.addWidget(self.table, 1)
         layout.addWidget(buttons)
-        qconnect(self.base_url.editingFinished, self.list_models)
-        qconnect(self.api_key.editingFinished, self.list_models)
         self.list_models()
 
     def done(self, result: int) -> None:
@@ -134,10 +128,11 @@ class Advanced(QDialog):
         setup.in_background(task, lambda future: None if self.closed else done(future))
 
     def settings(self) -> dict:
+        cfg = mw.addonManager.getConfig(self.addon)
         return {
             "enabled": self.enabled.isChecked(),
-            "base_url": self.base_url.text().strip().rstrip("/") or rephrase.OLLAMA,
-            "api_key": self.api_key.text().strip(),
+            "base_url": cfg["base_url"] or rephrase.OLLAMA,
+            "api_key": cfg["api_key"],
             "model": self.model.currentText().strip(),
             "temperature": round(self.temperature.value(), 2),
             "reasoning_effort": self.thinking.currentData(),
@@ -154,7 +149,7 @@ class Advanced(QDialog):
         def done(future: Any) -> None:
             typed = self.model.currentText()
             self.model.clear()
-            if not future.exception():  # an unknown server: the name can still be typed
+            if not future.exception():  # Ollama is closed: the name can still be typed
                 self.model.addItems(list(future.result()))
             self.model.setEditText(typed)
 

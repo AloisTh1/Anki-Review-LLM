@@ -104,21 +104,26 @@ assert rephrase.pick({"a:30b": 18_600_000_000, "b:8b": 5_200_000_000, "c:1b": 90
 real, replies = rephrase.get_json, {}
 
 
+asked = []
+
+
 def fake(url, key=""):
     if url not in replies:
+        asked.append(url)
+        if any(known.startswith(url[:9]) for known in replies):
+            raise rephrase.urllib.error.HTTPError(url, 404, "Not Found", {}, None)
         raise ConnectionRefusedError(url)
     return replies[url]
 
 
 rephrase.get_json = fake
-O, L = "http://localhost:11434", "http://localhost:1234"
+O = "http://localhost:11434"
 assert rephrase.detect() == ("", {})
-replies[L + "/v1/models"] = {"data": []}
-assert rephrase.detect() == ("", {})  # LM Studio without a model can't download one for us
+assert asked == [O + "/api/tags"]  # each refused connection takes seconds on Windows
 replies[O + "/api/tags"] = {"models": []}
 assert rephrase.detect("http://localhost:9/v1") == (O + "/v1", {})
-replies[L + "/v1/models"] = {"data": [{"id": "gemma"}, {"id": "text-embed"}]}
-assert rephrase.detect() == (L + "/v1", {"gemma": 0})
+replies["http://x/v1/models"] = {"data": [{"id": "gemma"}, {"id": "text-embed"}]}
+assert rephrase.detect("http://x/v1") == ("http://x/v1", {"gemma": 0})  # an address set in an older version still works
 replies[O + "/api/tags"] = {"models": [
     {"name": "qwen3:8b", "size": 5, "capabilities": ["completion"]},
     {"name": "bge", "size": 1, "capabilities": ["embedding"]},

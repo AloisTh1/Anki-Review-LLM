@@ -2,13 +2,11 @@
 
 # AnkiReword
 
-If you always see the same sentence, you end up recognizing the sentence. This Anki add-on rewords your questions with an LLM, so each review asks the same thing in different words.
-
-You review as usual. The answer side shows your original question, and your notes are never modified.
+When a card comes back often, you can end up answering because you recognize its sentence. AnkiReword rewords the question at each review, with an LLM that runs on your computer. The answer side shows your original question, and your notes are never modified.
 
 AnkiReword used to be called Anki-Review-LLM. Install it over the old one: your settings stay.
 
-To see the original question before the answer, right-click the question and choose **Show Original Question**.
+To see the original question before the answer, right-click the question and choose **Show Original Question**. **Show Reworded Question** shows the reworded one again, and **Reword Again** asks for another wording.
 
 ![A review with a reworded question](docs/question.png)
 
@@ -16,18 +14,24 @@ To see the original question before the answer, right-click the question and cho
 
 ## Install
 
+AnkiReword works on a computer (Windows, Mac or Linux). Anki on phones and tablets doesn't support add-ons.
+
 1. Download the `.ankiaddon` file from the [latest release](https://github.com/AloisTh1/AnkiReword/releases/latest).
 2. In Anki, open Tools > Add-ons > Install from file, and pick it.
-3. Restart Anki. A window opens and guides you:
-   - If you don't have [Ollama](https://ollama.com), it links to the download. Ollama is free and runs the model on your computer.
-   - If Ollama has no model, it downloads one for you.
-   - Pick a model and click **Use This Model**. **Try It** shows an example first.
+3. Restart Anki. A window explains what the add-on does, then guides you in two steps:
+   - Install [Ollama](https://ollama.com), a free app that runs AI models on your computer. If it's already installed, the window opens it.
+   - Download an AI model, a file of 3 to 8 GB. The window shows how each model did in our tests, and recommends one for your computer.
+4. Look at the example, then click **Use This Model**.
 
-![The window that lists your models](docs/setup.png)
+![The first page, which explains the add-on](docs/welcome.png)
+
+![The tested models, with their results](docs/setup.png)
+
+Ollama uses your graphics card if it can, and your processor otherwise. You don't need to set anything. A processor is slower. [Too slow?](https://aloisthibert.dev/en/anki/ankireword#make-it-faster)
 
 To change the model later, open Tools > Reworded Questions.
 
-LM Studio works too. For another OpenAI-compatible server, set its address in Tools > Reworded Questions > **Advanced**. [config.md](config.md) describes every setting.
+[config.md](config.md) describes every setting.
 
 ## Choose which cards are reworded
 
@@ -37,17 +41,17 @@ Basic and cloze cards are both reworded. To leave some out, open Tools > Reworde
 
 ## Advanced settings
 
-**Tools > Reworded Questions > Advanced** has the prompt, the server and every other setting. Change the prompt, then click **Test on 5 Cards** to see the result on your own deck before you save. The cards stay the same from one test to the next, so you can compare two prompts.
+**Tools > Reworded Questions > Advanced** has the prompt and every other setting. Change the prompt, then click **Test on 5 Cards** to see the result on your own deck before you save. The cards stay the same from one test to the next, so you can compare two prompts.
 
 ![The advanced settings, with a test on a few cards](docs/advanced.png)
 
-Your settings stay when you update the add-on.
+When a new version is out, Anki offers it at startup: click **Update**, then restart Anki. Your settings stay.
 
 ## How well it works
 
 **[Explore the results in the interactive chart](https://aloisthibert.dev/en/anki/ankireword#set-up-the-model)**, or read the [full benchmark](tests/benchmark/README.md).
 
-![Bars for five models: right, original kept and wrong, in 26 languages and 14 kinds of cards](docs/benchmark-models.svg)
+![Bars for eight models: right, original kept and wrong, in 26 languages and 14 kinds of cards](docs/benchmark-models.svg)
 
 Another model (Claude) judged the wordings.
 
@@ -60,7 +64,10 @@ Another model (Claude) judged the wordings.
 | `gemma3:12b` | 8.2 GB | 86 | 93 | 0.9 to 2.0 | not measured |
 | `gemma4:e4b` | 6.6 GB | 81 | 92 | 0.2 to 0.3 | not measured |
 | `qwen3.5:9b` | 6.6 GB | 79 | 85 | 0.3 to 0.5 | not measured |
+| `gemma3:4b` (recommended without a graphics card) | 3.4 GB | 74 | 81 | not measured | 2.5 to 4.4 |
 | `qwen3.5:4b` | 3.3 GB | 68 | 85 | 0.2 to 0.5 | 3.3 to 5.7 |
+| `qwen3.5:2b` | 2.7 GB | 44 | 29 | not measured | 1.9 to 4.0 |
+| `qwen3:1.7b` | 1.4 GB | 32 | 20 | not measured | 1.0 to 1.4 |
 
 Times are for a card under 50 characters and one over 100, on an RTX 3080 (GPU), or on a Ryzen 5 8600G with 6 cores and no graphics card (CPU).
 
@@ -78,7 +85,7 @@ Times are for a card under 50 characters and one over 100, on an RTX 3080 (GPU),
 
 ## Privacy
 
-With a model on your computer, your cards stay there. If you set another server, it receives the text of your questions. Wordings are stored in the add-on's `user_files/cache.db`.
+The model runs on your computer, and your cards stay there. Wordings are stored in the add-on's `user_files/cache.db`. At startup, the add-on asks GitHub for the number of the latest version.
 
 ## How it works
 
