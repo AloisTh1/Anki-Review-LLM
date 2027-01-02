@@ -2,6 +2,23 @@
 
 <!-- version list -->
 
+## v1.9.0 (2027-01-02)
+
+### Documentation
+
+- Add charts to the benchmark ([#14](https://github.com/AloisTh1/AnkiReword/pull/14),
+  [`1cc482c`](https://github.com/AloisTh1/AnkiReword/commit/1cc482cce5cb082714a7840038897602cd6f5907))
+
+- Benchmark charts and a shorter README
+  ([`1cc482c`](https://github.com/AloisTh1/AnkiReword/commit/1cc482cce5cb082714a7840038897602cd6f5907))
+
+### Features
+
+- Assisted setup, back to the reworded question, and Reword Again
+  ([#18](https://github.com/AloisTh1/AnkiReword/pull/18),
+  [`b5582e8`](https://github.com/AloisTh1/AnkiReword/commit/b5582e8adbb718315841f2defdc1ec1a039f52de))
+
+
 ## v1.8.0 (2027-01-01)
 
 ### Features
