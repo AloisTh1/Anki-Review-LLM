@@ -405,7 +405,7 @@ class Setup(QDialog):
                 self.page(
                     "Step 1 of 2: install Ollama",
                     "Ollama is a free app that runs AI models on your computer.\n\n"
-                    + INSTALL.get(sys.platform, INSTALL_LINUX) + "\n\nLeave this window open. The next step appears when Ollama is ready.",
+                    + INSTALL.get(sys.platform, INSTALL_LINUX) + "\n\nLeave this window open. The next step appears when Ollama is ready, which can take two minutes. If Ollama opens its own window, you can close it.",
                     ("Download Ollama", lambda: openLink("https://ollama.com/download")),
                 )
             self.timer.start()
