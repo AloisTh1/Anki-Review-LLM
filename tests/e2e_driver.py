@@ -321,7 +321,7 @@ def scenario():
     # The window opens by itself after the installation, and lists the models it found.
     w = setup.window
     assert w and w.isVisible(), "no window at first start"
-    assert "An AI writes the new question" in w.text.text() and not w.advanced.isVisible()
+    assert "The rewording is done by an AI model" in w.text.text() and not w.advanced.isVisible()
     yield from shot(w, "welcome")
 
     # Not Now: it comes back at the next start, unless the box is checked.

@@ -2,13 +2,11 @@
 
 # AnkiReword
 
-If you always see the same sentence, you end up recognizing the sentence. This Anki add-on rewords your questions with an LLM, so each review asks the same thing in different words.
-
-You review as usual. The answer side shows your original question, and your notes are never modified.
+When a card comes back often, you can end up answering because you recognize its sentence. AnkiReword rewords the question at each review, with an LLM that runs on your computer. The answer side shows your original question, and your notes are never modified.
 
 AnkiReword used to be called Anki-Review-LLM. Install it over the old one: your settings stay.
 
-To see the original question before the answer, right-click the question and choose **Show Original Question**. **Show Reworded Question** brings the new wording back, and **Reword Again** replaces a bad one.
+To see the original question before the answer, right-click the question and choose **Show Original Question**. **Show Reworded Question** shows the reworded one again, and **Reword Again** asks for another wording.
 
 ![A review with a reworded question](docs/question.png)
 
@@ -21,7 +19,7 @@ AnkiReword works on a computer (Windows, Mac or Linux). Anki on phones and table
 1. Download the `.ankiaddon` file from the [latest release](https://github.com/AloisTh1/AnkiReword/releases/latest).
 2. In Anki, open Tools > Add-ons > Install from file, and pick it.
 3. Restart Anki. A window explains what the add-on does, then guides you in two steps:
-   - Install [Ollama](https://ollama.com), the free app that runs AI on your computer. If you have it already, the window opens it for you.
+   - Install [Ollama](https://ollama.com), a free app that runs AI models on your computer. If it's already installed, the window opens it.
    - Download an AI model, a file of 3 to 8 GB. The window shows how each model did in our tests, and recommends one for your computer.
 4. Look at the example, then click **Use This Model**.
 
@@ -29,7 +27,7 @@ AnkiReword works on a computer (Windows, Mac or Linux). Anki on phones and table
 
 ![The tested models, with their results](docs/setup.png)
 
-Ollama uses your graphics card if it can, and your processor otherwise. You have nothing to set, but a processor is slower. [Too slow?](https://aloisthibert.dev/en/anki/ankireword#make-it-faster)
+Ollama uses your graphics card if it can, and your processor otherwise. You don't need to set anything. A processor is slower. [Too slow?](https://aloisthibert.dev/en/anki/ankireword#make-it-faster)
 
 To change the model later, open Tools > Reworded Questions.
 

@@ -37,15 +37,15 @@ MODELS = [
     ("qwen3.5:2b", 2.7, 44, None, 4.0),
 ]
 FASTER = "https://aloisthibert.dev/en/anki/ankireword#make-it-faster"
-WELCOME = """When you review a card, AnkiReword asks the same question in other words. You learn the answer, not the look of the sentence.
+WELCOME = """Each time you review a card, AnkiReword rewords its question. This way, you can't answer just by recognizing the sentence.
 
-An AI writes the new question. It's like ChatGPT, but it runs on your computer: it's free, and your cards stay with you.
+The rewording is done by an AI model, like the one behind ChatGPT, but it runs on your computer. It's free, and your cards aren't sent anywhere.
 
-This needs two things, and the next steps help you get them:
-•  Ollama, a free app that runs AI on your computer.
-•  An AI model, the file that does the writing: 3 to 8 GB, downloaded once.
+You need to install:
+•  Ollama, a free app that runs AI models.
+•  An AI model, a file of 3 to 8 GB that you download once.
 
-Your cards are never changed. The AI can get a question wrong: right-click it to see your original."""
+Your cards aren't modified. The model sometimes changes the meaning of a question: to see your original, right-click the question."""
 INSTALL = {
     "win32": "1. Click Download Ollama. Your browser opens: download the file for Windows (about 2 GB).\n"
              "2. Open that file, then click Install.",
@@ -305,7 +305,7 @@ class Setup(QDialog):
         if cfg["model"] or cfg["setup_shown"]:
             self.look()
         else:
-            self.page("Your questions, in new words", WELCOME, ("Get Started", self.look), ("Not Now", self.reject))
+            self.page("What AnkiReword does", WELCOME, ("Get Started", self.look), ("Not Now", self.reject))
             self.example.set(EXAMPLE, EXAMPLE_REWORDED)
             self.skip.show()
             self.adjustSize()
@@ -381,7 +381,7 @@ class Setup(QDialog):
         if models:
             self.page(
                 "Choose your AI model",
-                "These are the AI models on your computer. The one you pick will reword your questions. If you're not sure, keep this one.",
+                "These AI models are installed on your computer. Pick the one that will reword your questions. If you're not sure, keep the one selected.",
                 ("Use This Model", self.use),
                 ("Try It", self.try_it),
                 [(name, name) for name in models],
@@ -399,12 +399,12 @@ class Setup(QDialog):
             return
         else:
             if ollama_command():
-                self.page("Step 1 of 2: open Ollama", "Ollama is the app that runs AI on your computer. You already have it, but it's closed.", ("Open Ollama", self.open_ollama))
+                self.page("Step 1 of 2: open Ollama", "Ollama, the app that runs AI models, is installed but closed.", ("Open Ollama", self.open_ollama))
             else:
                 self.page(
                     "Step 1 of 2: install Ollama",
-                    "Ollama is the free app that runs AI on your computer.\n\n"
-                    + INSTALL.get(sys.platform, INSTALL_LINUX) + "\n\nLeave this window open: it continues by itself when Ollama is ready.",
+                    "Ollama is a free app that runs AI models on your computer.\n\n"
+                    + INSTALL.get(sys.platform, INSTALL_LINUX) + "\n\nLeave this window open. The next step appears when Ollama is ready.",
                     ("Download Ollama", lambda: openLink("https://ollama.com/download")),
                 )
             self.timer.start()
@@ -415,12 +415,12 @@ class Setup(QDialog):
         if card:
             runs = f"It should run on your graphics card ({card[0]}), which is fast."
         else:
-            runs = "No suitable graphics card was found, so it will probably run on your processor. That works, but it's slower."
+            runs = "No suitable graphics card was found, so it will probably run on your processor, which is slower."
         self.page(
             "Step 2 of 2: download the AI model",
-            "This is the file that writes the new questions. You download it once, and then it works without internet.\n\n"
-            + runs + " Ollama takes care of this, you have nothing to set.\n\n"
-            "The results come from our tests. Your times will differ.",
+            "The model rewords your questions. You download it once, and it then works without internet.\n\n"
+            + runs + " You don't need to set anything.\n\n"
+            "These results come from our tests. Times depend on your computer.",
             ("Download", self.download),
         )
         best = "qwen3:8b" if card and card[1] > 7.5 else "gemma3:4b"
@@ -448,12 +448,12 @@ class Setup(QDialog):
 
     def open_ollama(self) -> None:
         self.main.setEnabled(False)
-        self.say("Opening Ollama. This window continues by itself…")
+        self.say("Opening Ollama…")
         try:
             start_ollama()
         except OSError as e:
             self.main.setEnabled(True)
-            self.say(f"Ollama didn't open: {e}\n\nOpen it yourself. This window continues by itself.")
+            self.say(f"Ollama didn't open: {e}\n\nOpen it yourself. The next step appears when Ollama is ready.")
 
     def try_it(self) -> None:
         cfg = {**mw.addonManager.getConfig(self.addon), "base_url": self.base, "model": self.choice.currentData()}
@@ -470,18 +470,18 @@ class Setup(QDialog):
                 problem = rephrase.explain(e, cfg["model"])
             if not problem:
                 self.example.set(EXAMPLE, reply)
-            self.say(problem or "It works. If you like the result, keep this model.")
+            self.say(problem or "The model works. Click Use This Model to keep it.")
 
         self.run(lambda: rephrase.ask_llm(cfg, EXAMPLE), done)
 
     def use(self) -> None:
         save(self.addon, base_url=self.base, model=self.choice.currentData(), enabled=True)
-        tooltip("Saved. Your next reviews will use new wordings.")
+        tooltip("Saved. Your questions will be reworded in your next reviews.")
         self.accept()
 
     def download(self) -> None:
         model = self.table.currentItem().data(0, Qt.ItemDataRole.UserRole)
-        self.page("Downloading the AI model", f"{model} is on its way. You can keep using Anki, but leave this window open.", None, ("Cancel", self.reject))
+        self.page("Downloading the AI model", f"Downloading {model}. You can keep using Anki, but leave this window open.", None, ("Cancel", self.reject))
         self.bar.setRange(0, 0)
         self.bar.show()
         self.adjustSize()
