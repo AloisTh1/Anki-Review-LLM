@@ -104,8 +104,14 @@ assert rephrase.pick({"a:30b": 18_600_000_000, "b:8b": 5_200_000_000, "c:1b": 90
 real, replies = rephrase.get_json, {}
 
 
+asked = []
+
+
 def fake(url, key=""):
     if url not in replies:
+        asked.append(url)
+        if any(known.startswith(url[:9]) for known in replies):
+            raise rephrase.urllib.error.HTTPError(url, 404, "Not Found", {}, None)
         raise ConnectionRefusedError(url)
     return replies[url]
 
@@ -113,6 +119,7 @@ def fake(url, key=""):
 rephrase.get_json = fake
 O = "http://localhost:11434"
 assert rephrase.detect() == ("", {})
+assert asked == [O + "/api/tags"]  # each refused connection takes seconds on Windows
 replies[O + "/api/tags"] = {"models": []}
 assert rephrase.detect("http://localhost:9/v1") == (O + "/v1", {})
 replies["http://x/v1/models"] = {"data": [{"id": "gemma"}, {"id": "text-embed"}]}

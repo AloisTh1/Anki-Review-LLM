@@ -357,6 +357,7 @@ class Setup(QDialog):
         self.waiting = False
         if self.isVisible():
             self.main.setEnabled(False)  # the page stays until the next one is ready
+            self.main.setText("Checking…")
         else:
             self.page("One moment", "Looking for an AI model on this computer…")
         self.check()

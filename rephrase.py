@@ -167,7 +167,7 @@ def list_models(base: str, key: str = "") -> dict[str, int]:
     """Usable models at an OpenAI-compatible address, with their size in bytes when the server gives it."""
     try:
         models = get_json(base.removesuffix("/v1") + "/api/tags", key)["models"]
-    except (OSError, ValueError, KeyError):  # not Ollama
+    except (urllib.error.HTTPError, ValueError, KeyError):  # not Ollama; no answer at all takes seconds on Windows, so no second try
         return {m["id"]: 0 for m in get_json(base + "/models", key)["data"] if "embed" not in m["id"]}
     return {
         m["name"]: m["size"]
